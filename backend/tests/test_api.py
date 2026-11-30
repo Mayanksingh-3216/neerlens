@@ -97,6 +97,97 @@ def test_pdf_extractor_finds_eight_parameters(monkeypatch):
     }
 
 
+
+def test_eight_parameter_report_returns_use_suitability_and_provenance_fields(client):
+    response = client.post(
+        "/api/v1/analysis",
+        json={
+            "readings": {
+                "ph": 7.2, "tds": 420, "fluoride": 0.7, "nitrate": 18,
+                "iron": 0.24, "arsenic": 0.008, "lead": 0.003, "hardness": 180,
+            },
+            "extraction": {
+                "page_count": 3,
+                "parameter_records": [
+                    {"parameter": "arsenic", "page_number": 1, "value": 0.008}
+                ],
+            },
+        },
+    )
+    assert response.status_code == 200
+    report = response.json()
+    assert len(report["comparisons"]) == 8
+    assert report["potability_assessment"]["status"] == "INSUFFICIENT_INFORMATION"
+    assert report["potability_assessment"]["is_drinkable_confirmed"] is False
+    assert report["extraction"]["page_count"] == 3
+    use_statuses = {item["key"]: item["status"] for item in report["water_use_assessment"]["uses"]}
+    assert use_statuses["drinking"] == "NOT_ASSESSED_INSUFFICIENT_EVIDENCE"
+    assert use_statuses["irrigation"] == "NOT_ASSESSED_INSUFFICIENT_EVIDENCE"
+
+
+def test_flagged_parameter_blocks_drinking_and_cooking_recommendation(client):
+    response = client.post("/api/v1/analysis", json={"readings": {"nitrate": 99}})
+    assert response.status_code == 200
+    report = response.json()
+    assert report["potability_assessment"]["status"] == "POTENTIAL_CONCERN"
+    uses = {item["key"]: item for item in report["water_use_assessment"]["uses"]}
+    assert uses["drinking"]["status"] == "NOT_RECOMMENDED_BASED_ON_DETECTED_CONCERN"
+    assert uses["cooking"]["status"] == "NOT_RECOMMENDED_BASED_ON_DETECTED_CONCERN"
+
+
+def test_permissible_tier_is_conditional_not_automatic_failure(client):
+    response = client.post("/api/v1/analysis", json={"readings": {"tds": 1500}})
+    assert response.status_code == 200
+    report = response.json()
+    assert report["potability_assessment"]["status"] == "CONDITIONAL_REVIEW"
+    uses = {item["key"]: item["status"] for item in report["water_use_assessment"]["uses"]}
+    assert uses["drinking"] == "CONDITIONAL_FURTHER_CHECKS_REQUIRED"
+
+
+def test_pdf_extractor_retains_repeated_values_as_conflicts(monkeypatch):
+    from app.services import pdf_extractor
+
+    class FakePage:
+        def __init__(self, text):
+            self.text = text
+        def extract_text(self):
+            return self.text
+
+    class FakePdf:
+        pages = [
+            FakePage("pH 7.2 pH units\\nTDS 420 mg/L\\nIron 0.24 mg/L"),
+            FakePage("TDS 610 mg/L\\nArsenic 0.008 mg/L\\nLead 0.003 mg/L\\nHardness 180 mg/L"),
+        ]
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(pdf_extractor.pdfplumber, "open", lambda _stream: FakePdf())
+    result = pdf_extractor.extract_pdf_text(b"%PDF-demo")
+    assert result["page_count"] == 2
+    tds = next(item for item in result["parameter_records"] if item["parameter"] == "tds")
+    assert tds["conflicting_values"] is True
+    assert tds["page_numbers"] == [1, 2]
+    assert "tds" not in result["candidates"]
+    assert any("different values" in warning for warning in result["warnings"])
+
+
+def test_pdf_extractor_enforces_configured_page_limit(monkeypatch):
+    from app.services import pdf_extractor
+
+    class FakePdf:
+        pages = [object(), object()]
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(pdf_extractor.pdfplumber, "open", lambda _stream: FakePdf())
+    with pytest.raises(ValueError, match="current limit"):
+        pdf_extractor.extract_pdf_text(b"%PDF-demo", max_pages=1)
+
+
 def test_pdf_upload_rejects_non_pdf_content_type(client):
     response = client.post(
         "/api/v1/reports/extract",
