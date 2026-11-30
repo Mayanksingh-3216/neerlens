@@ -95,3 +95,18 @@ def test_analysis_accepts_readings_without_optional_metadata(client):
     assert response.status_code == 200
     evidence = response.json()["evidence"]
     assert any(item["key"] == "source_type" and item["status"] == "MISSING" for item in evidence["checks"])
+
+
+def test_recent_reports_endpoint_returns_newly_created_report(client):
+    created = client.post("/api/v1/analysis", json={"readings": {"ph": 7.2}})
+    assert created.status_code == 200
+    report_id = created.json()["report_id"]
+
+    response = client.get("/api/v1/reports?limit=5")
+    assert response.status_code == 200
+    assert any(item["report_id"] == report_id for item in response.json()["reports"])
+
+
+def test_recent_reports_endpoint_validates_limit(client):
+    assert client.get("/api/v1/reports?limit=0").status_code == 422
+    assert client.get("/api/v1/reports?limit=51").status_code == 422
