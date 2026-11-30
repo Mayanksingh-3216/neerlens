@@ -136,3 +136,19 @@ export function useLanguage() {
   if (!context) throw new Error('useLanguage must be used inside LanguageProvider')
   return context
 }
+
+
+// Localized workspace-history labels.
+const historyTranslations = {
+  en: { 'Recent workspace records': 'Recent workspace records', 'Latest reports available in this workspace.': 'Latest reports available in this workspace.', 'ACTION': 'ACTION', 'Open report': 'Open report' },
+  hi: { 'Recent workspace records': 'वर्कस्पेस के हालिया रिकॉर्ड', 'Latest reports available in this workspace.': 'इस वर्कस्पेस में उपलब्ध हालिया रिपोर्ट।', 'ACTION': 'कार्रवाई', 'Open report': 'रिपोर्ट खोलें' },
+  gu: { 'Recent workspace records': 'વર્કસ્પેસના તાજેતરના રેકોર્ડ', 'Latest reports available in this workspace.': 'આ વર્કસ્પેસમાં ઉપલબ્ધ તાજેતરના રિપોર્ટ.', 'ACTION': 'ક્રિયા', 'Open report': 'રિપોર્ટ ખોલો' },
+  es: { 'Recent workspace records': 'Registros recientes del espacio', 'Latest reports available in this workspace.': 'Últimos informes disponibles en este espacio.', 'ACTION': 'ACCIÓN', 'Open report': 'Abrir informe' },
+  fr: { 'Recent workspace records': 'Enregistrements récents de l’espace', 'Latest reports available in this workspace.': 'Derniers rapports disponibles dans cet espace.', 'ACTION': 'ACTION', 'Open report': 'Ouvrir le rapport' },
+  ar: { 'Recent workspace records': 'أحدث سجلات مساحة العمل', 'Latest reports available in this workspace.': 'أحدث التقارير المتاحة في مساحة العمل هذه.', 'ACTION': 'الإجراء', 'Open report': 'فتح التقرير' },
+  zh: { 'Recent workspace records': '工作区最近记录', 'Latest reports available in this workspace.': '此工作区中可用的最新报告。', 'ACTION': '操作', 'Open report': '打开报告' },
+  ms: { 'Recent workspace records': 'Rekod ruang kerja terkini', 'Latest reports available in this workspace.': 'Laporan terkini yang tersedia dalam ruang kerja ini.', 'ACTION': 'TINDAKAN', 'Open report': 'Buka laporan' },
+}
+for (const [language, translations] of Object.entries(historyTranslations)) {
+  Object.assign(D[language], translations)
+}
