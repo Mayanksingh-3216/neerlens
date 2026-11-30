@@ -100,10 +100,6 @@ def analyze(payload: AnalysisRequest) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     evidence = assess_evidence(payload.model_dump(), payload.readings)
-    flagged_statuses = {
-        "ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE", "ABOVE_DISPLAYED_PERMISSIBLE_LIMIT",
-        "ABOVE_STATED_LIMIT", "OUTSIDE_STATED_RANGE",
-    }
     water_use_assessment = assess_water_uses(comparisons)
     potability_assessment = {
         "status": water_use_assessment["overall_status"],
@@ -115,6 +111,7 @@ def analyze(payload: AnalysisRequest) -> dict:
         ),
         "total_parameters": len(comparisons),
         "flagged_parameters": water_use_assessment["flagged_parameters"],
+        "conditional_parameters": water_use_assessment["conditional_parameters"],
         "unassessed_parameters": water_use_assessment["unassessed_parameters"],
         "missing_tests": water_use_assessment["missing_tests"],
     }
