@@ -27,7 +27,7 @@ EXPECTED_UNITS = {
     "hardness": {"mg/l", "mg l-1"},
 }
 UNIT_PATTERN = re.compile(
-    r"(?i)(mg\s*/\s*l|mg\s+l-1|µg\s*/\s*l|μg\s*/\s*l|ug\s*/\s*l|ppm|NTU|pH units?)"
+    r"(?i)(mg\s*/\s*l|mg\s+l-1|µg\s*/\s*l|μg\s*/\s*l|ug\s*/\s*l|ppm|NTU|pH(?:\s+units?)?)"
 )
 
 
@@ -206,13 +206,13 @@ def extract_pdf_text(
 
     # Extract explicitly labelled metadata as source text. Dates are not normalized.
     metadata_patterns = {
-        "report_id": re.compile(r"^\s*Report\s*(?:ID|No\.?|Number|Reference)\s*[:#-]\s*(.+?)\s*$", re.I),
-        "sample_id": re.compile(r"^\s*Sample\s*(?:ID|No\.?|Number)\s*[:#-]\s*(.+?)\s*$", re.I),
-        "location": re.compile(r"^\s*(?:Sample\s*)?Location\s*[:#-]\s*(.+?)\s*$", re.I),
-        "source_type": re.compile(r"^\s*(?:Sample\s*)?(?:Source|Water Source)\s*[:#-]\s*(.+?)\s*$", re.I),
-        "sample_date": re.compile(r"^\s*(?:Sample Collection|Collection|Sampling|Sample) Date\s*[:#-]\s*(.+?)\s*$", re.I),
-        "report_date": re.compile(r"^\s*(?:Report|Analysis|Issue) Date\s*[:#-]\s*(.+?)\s*$", re.I),
-        "laboratory": re.compile(r"^\s*(?:Testing )?Laboratory(?: Name)?\s*[:#-]\s*(.+?)\s*$", re.I),
+        "report_id": re.compile(r"^\s*Report\s*(?:ID|No\.?|Number|Reference)\s*(?:[:#-]\s*|\s+)(.+?)\s*$", re.I),
+        "sample_id": re.compile(r"^\s*Sample\s*(?:ID|No\.?|Number)\s*(?:[:#-]\s*|\s+)(.+?)\s*$", re.I),
+        "location": re.compile(r"^\s*(?:Sample\s*)?Location\s*(?:[:#-]\s*|\s+)(.+?)\s*$", re.I),
+        "source_type": re.compile(r"^\s*(?:Sample\s*)?(?:Source|Water Source)\s*(?:[:#-]\s*|\s+)(.+?)\s*$", re.I),
+        "sample_date": re.compile(r"^\s*(?:Sample Collection|Collection|Sampling|Sample) Date\s*(?:[:#-]\s*|\s+)(.+?)\s*$", re.I),
+        "report_date": re.compile(r"^\s*(?:Report|Analysis|Issue) Date\s*(?:[:#-]\s*|\s+)(.+?)\s*$", re.I),
+        "laboratory": re.compile(r"^\s*(?:Testing )?Laboratory(?: Name)?\s*(?:[:#-]\s*|\s+)(.+?)\s*$", re.I),
     }
     document_metadata: dict[str, str] = {}
     for line in full_text.splitlines():
