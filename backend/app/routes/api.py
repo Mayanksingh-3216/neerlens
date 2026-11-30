@@ -3,15 +3,16 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import uuid
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
 from app.config import settings
-from app.database.store import get_report, save_report, storage_mode
+from app.database.store import get_report, list_reports, save_report, storage_mode
 from app.services.bis_engine import STANDARD_LABEL, compare_parameter, get_reference_set
 from app.services.evidence_engine import assess_evidence
 from app.services.pdf_extractor import extract_pdf_text
@@ -29,20 +30,28 @@ class AnalysisRequest(BaseModel):
     data_origin: Literal["user", "demo"] = "user"
     readings: dict[str, float]
 
-    @field_validator("readings")
+    @field_validator("readings", mode="before")
     @classmethod
-    def validate_readings(cls, values: dict[str, float]) -> dict[str, float]:
-        if not values:
+    def validate_readings(cls, values: object) -> dict[str, float]:
+        if not isinstance(values, dict) or not values:
             raise ValueError("Enter at least one parameter reading.")
-        allowed = {"ph", "tds", "fluoride", "nitrate"}
+
+        allowed = {"ph", "tds", "fluoride", "nitrate", "iron", "arsenic", "lead", "hardness"}
         unknown = set(values) - allowed
         if unknown:
             raise ValueError(f"Unsupported parameter(s): {', '.join(sorted(unknown))}")
-        for key, value in values.items():
-            if not isinstance(value, (float, int)) or value < 0 or value > 1_000_000:
-                raise ValueError(f"Invalid reading for {key}.")
-        return values
 
+        for key, raw_value in values.items():
+            # JSON booleans are Python ints, so reject them before Pydantic coerces
+            # them into numeric readings.
+            if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+                raise ValueError(f"Invalid reading for {key}: enter a numeric value.")
+            value = float(raw_value)
+            if not math.isfinite(value) or value < 0 or value > 1_000_000:
+                raise ValueError(
+                    f"Invalid reading for {key}: value must be finite and between 0 and 1,000,000."
+                )
+        return values
 
 
 class HomeCheckExplanationRequest(BaseModel):
@@ -89,6 +98,31 @@ def analyze(payload: AnalysisRequest) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     evidence = assess_evidence(payload.model_dump(), payload.readings)
+    flagged_statuses = {
+        "ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE", "ABOVE_DISPLAYED_PERMISSIBLE_LIMIT",
+        "ABOVE_STATED_LIMIT", "OUTSIDE_STATED_RANGE",
+    }
+    has_flagged_value = any(item["status"] in flagged_statuses for item in comparisons)
+    potability_assessment = {
+        "status": "POTENTIAL_CONCERN" if has_flagged_value else "NOT_CONFIRMED_SAFE",
+        "title": (
+            "Potential concern detected — do not assume this water is safe"
+            if has_flagged_value else "Not confirmed safe to drink"
+        ),
+        "message": (
+            "At least one parameter with a configured reference rule needs attention. "
+            "Use a verified alternative source for drinking and cooking while the result is "
+            "reviewed with a competent laboratory or local authority."
+            if has_flagged_value else
+            "No flagged result was found among parameters with configured comparison rules. "
+            "This is not proof of potability: some displayed parameters are not compared, "
+            "microbiological tests are not included, and the full applicable standard has "
+            "not been assessed."
+        ),
+        "is_drinkable_confirmed": False,
+        "configured_comparisons": sum(item["status"] != "NOT_ASSESSED_NO_REFERENCE" for item in comparisons),
+        "total_parameters": len(comparisons),
+    }
     report_id = str(uuid.uuid4())
     record = {
         "report_id": report_id,
@@ -104,13 +138,13 @@ def analyze(payload: AnalysisRequest) -> dict:
         },
         "standard": STANDARD_LABEL,
         "comparisons": comparisons,
+        "potability_assessment": potability_assessment,
         "evidence": evidence,
         "notice": "This limited comparison is not a water-safety certificate. It does not replace complete laboratory testing or official advice.",
     }
     record["fingerprint_sha256"] = _fingerprint(record)
     save_report(record)
     return record
-
 
 
 @router.post("/ai/home-check-explanation")
@@ -158,6 +192,11 @@ def explain_home_check(payload: HomeCheckExplanationRequest) -> dict:
         raise HTTPException(status_code=502, detail=f"Gemini explanation failed: {type(exc).__name__}. The screening result above is still based on local rules.") from exc
 
 
+@router.get("/reports")
+def recent_reports(limit: int = Query(default=10, ge=1, le=50)) -> dict:
+    return {"reports": list_reports(limit)}
+
+
 @router.get("/reports/{report_id}")
 def read_report(report_id: str) -> dict:
     record = get_report(report_id)
@@ -170,9 +209,15 @@ def read_report(report_id: str) -> dict:
 async def extract_report(file: UploadFile = File(...)) -> dict:
     if file.content_type not in {"application/pdf", "application/octet-stream"}:
         raise HTTPException(status_code=415, detail="Upload a PDF file.")
-    contents = await file.read()
-    if len(contents) > settings.max_upload_mb * 1024 * 1024:
+
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    # Read at most one byte above the limit instead of loading an unlimited upload.
+    contents = await file.read(max_bytes + 1)
+    if len(contents) > max_bytes:
         raise HTTPException(status_code=413, detail=f"File exceeds the {settings.max_upload_mb} MB limit.")
+    if not contents.startswith(b"%PDF-"):
+        raise HTTPException(status_code=422, detail="The uploaded file does not have a valid PDF header.")
+
     try:
         return extract_pdf_text(contents)
     except ValueError as exc:

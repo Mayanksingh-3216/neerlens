@@ -32,17 +32,21 @@ import {
   Waves,
   X,
 } from 'lucide-react'
-import { analyzeReport, extractPdf, getHealth, explainHomeCheck } from './lib/api'
+import { analyzeReport, extractPdf, getHealth, listReports, explainHomeCheck } from './lib/api'
 import { useLanguage } from './lib/i18n.jsx'
 import WaterResultVisual from './components/WaterResultVisual'
 
-const emptyReadings = { ph: '', tds: '', fluoride: '', nitrate: '' }
-const demoReadings = { ph: '7.2', tds: '420', fluoride: '0.7', nitrate: '18' }
+const emptyReadings = { ph: '', tds: '', fluoride: '', nitrate: '', iron: '', arsenic: '', lead: '', hardness: '' }
+const demoReadings = { ph: '7.2', tds: '420', fluoride: '0.7', nitrate: '18', iron: '0.24', arsenic: '0.008', lead: '0.003', hardness: '180' }
 const parameterMeta = [
   { key: 'ph', label: 'pH', unit: 'pH units', hint: '6.5–8.5 stated range' },
   { key: 'tds', label: 'TDS', unit: 'mg/L', hint: '500 mg/L acceptable reference' },
   { key: 'fluoride', label: 'Fluoride', unit: 'mg/L', hint: '1.0 mg/L acceptable reference' },
   { key: 'nitrate', label: 'Nitrate', unit: 'mg/L', hint: '45 mg/L stated limit' },
+  { key: 'iron', label: 'Iron', unit: 'mg/L', hint: 'Display only · reference review required' },
+  { key: 'arsenic', label: 'Arsenic', unit: 'mg/L', hint: 'Display only · reference review required' },
+  { key: 'lead', label: 'Lead', unit: 'mg/L', hint: 'Display only · reference review required' },
+  { key: 'hardness', label: 'Total hardness', unit: 'mg/L', hint: 'Display only · reference review required' },
 ]
 
 const navItems = [
@@ -57,9 +61,19 @@ function StatusPill({ status }) {
   const { t } = useLanguage()
   const safe = ['WITHIN_STATED_RANGE', 'WITHIN_ACCEPTABLE_LIMIT', 'WITHIN_STATED_LIMIT'].includes(status)
   const moderate = status === 'ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE'
-  const statusLabels = { WITHIN_STATED_RANGE: 'Within stated range', WITHIN_ACCEPTABLE_LIMIT: 'Within acceptable limit', WITHIN_STATED_LIMIT: 'Within stated limit', ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE: 'Above acceptable within permissible' }
+  const statusLabels = {
+    NOT_ASSESSED_NO_REFERENCE: 'Reference not configured — review required',
+    WITHIN_STATED_RANGE: 'Within stated range',
+    WITHIN_ACCEPTABLE_LIMIT: 'Within acceptable limit',
+    WITHIN_STATED_LIMIT: 'Within stated limit',
+    ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE: 'Above acceptable within permissible',
+    ABOVE_DISPLAYED_PERMISSIBLE_LIMIT: 'Above displayed permissible limit',
+    ABOVE_STATED_LIMIT: 'Above stated limit',
+    OUTSIDE_STATED_RANGE: 'Outside stated range',
+  }
   const label = t(statusLabels[status] || 'Not analysed')
-  return <span className={`status-pill ${safe ? 'status-good' : moderate ? 'status-warn' : 'status-alert'}`}>{label}</span>
+  const neutral = status === 'NOT_ASSESSED_NO_REFERENCE'
+  return <span className={`status-pill ${neutral ? 'status-neutral' : safe ? 'status-good' : moderate ? 'status-warn' : 'status-alert'}`}>{label}</span>
 }
 
 function Sidebar({ active, onNavigate, open, onClose }) {
@@ -108,13 +122,14 @@ function Sidebar({ active, onNavigate, open, onClose }) {
   )
 }
 
-function Header({ onMenu }) {
+function Header({ onMenu, activeNav }) {
   const { t, lang, setLang, languages } = useLanguage()
+  const currentPage = navItems.find((item) => item.id === activeNav)?.label || 'Overview'
   return (
     <header className="topbar">
       <div className="topbar-left">
         <button className="icon-button mobile-menu" onClick={onMenu} aria-label={t("Open menu")}><Menu size={20} /></button>
-        <div className="breadcrumb">{t("Workspace")} <span>/</span> <strong>{t("Overview")}</strong></div>
+        <div className="breadcrumb">{t("Workspace")} <span>/</span> <strong>{t(currentPage)}</strong></div>
       </div>
       <div className="topbar-actions">
         <div className="environment-tag"><span /> {t("LIVE PREVIEW")}</div>
@@ -156,6 +171,15 @@ function AnalysisResults({ result }) {
       <div className="section-heading result-heading">
         <div><div className="eyebrow">{t("ANALYSIS OUTPUT")}</div><h2>{t("Your report, understood.")}</h2><p>{t("Each reading is compared individually. This is not a water-safety certificate.")}</p></div>
         <span className={`origin-tag ${result.data_origin === 'demo' ? 'origin-demo' : ''}`}>{result.data_origin === 'demo' ? t('SIMULATED DEMO') : t('USER-ENTERED DATA')}</span>
+      </div>
+      <div className={`potability-banner ${result.potability_assessment?.status === 'POTENTIAL_CONCERN' ? 'potability-warning' : 'potability-unverified'}`}>
+        <div className="potability-banner-icon"><ShieldCheck size={22} /></div>
+        <div className="potability-banner-copy">
+          <div className="eyebrow">{t("DRINKING-WATER SUITABILITY SCREEN")}</div>
+          <h3>{t(result.potability_assessment?.title || "Not confirmed safe to drink")}</h3>
+          <p>{t(result.potability_assessment?.message || "This limited report cannot establish potability. Use a competent laboratory and follow official local advice.")}</p>
+          <small>{t("NeerLens does not certify water as drinkable. This screen is not a substitute for complete chemical and microbiological testing.")}</small>
+        </div>
       </div>
       <WaterResultVisual result={result} t={t} />
       <div className="result-grid">
@@ -401,6 +425,7 @@ export default function App() {
 
   useEffect(() => {
     getHealth().then(setHealth).catch(() => setHealth({ status: 'offline', storage: 'unknown' }))
+    listReports(5).then((data) => setHistory(Array.isArray(data.reports) ? data.reports : [])).catch(() => setHistory([]))
   }, [])
 
   const filledCount = useMemo(() => Object.values(readings).filter((value) => value !== '').length, [readings])
@@ -416,12 +441,14 @@ export default function App() {
     setReadings((current) => ({ ...current, [key]: value }))
     setOrigin('user')
     setConfirmed(false)
+    setResult(null)
   }
 
   function updateMetadata(key, value) {
     setMetadata((current) => ({ ...current, [key]: value }))
     setOrigin('user')
     setConfirmed(false)
+    setResult(null)
   }
 
   function loadDemo() {
@@ -445,10 +472,13 @@ export default function App() {
     setError('')
     setUploadMessage(t('Reading PDF text…'))
     setFileName(file.name)
+    setResult(null)
     try {
       const data = await extractPdf(file)
       if (data.candidates) {
-        setReadings((current) => ({ ...current, ...Object.fromEntries(Object.entries(data.candidates).map(([key, value]) => [key, String(value)])) }))
+        // A newly uploaded report replaces prior extracted/manual readings so values
+        // from an older report cannot silently carry into this analysis.
+        setReadings({ ...emptyReadings, ...Object.fromEntries(Object.entries(data.candidates).map(([key, value]) => [key, String(value)])) })
         setOrigin('user')
         setConfirmed(false)
       }
@@ -491,7 +521,7 @@ export default function App() {
     <div className="app-shell">
       <Sidebar active={activeNav} onNavigate={navigate} open={menuOpen} onClose={() => setMenuOpen(false)} />
       <main className="main-area">
-        <Header onMenu={() => setMenuOpen(true)} />
+        <Header onMenu={() => setMenuOpen(true)} activeNav={activeNav} />
         <div className="page-content" id="overview">
           <div className="welcome-row">
             <div>
@@ -503,8 +533,8 @@ export default function App() {
           </div>
 
           <div className="metrics-grid">
-            <MetricCard icon={FileCheck2} label={t('Reports analysed')} value={history.length} note={t("In this browser session")} tone="mint" />
-            <MetricCard icon={FlaskConical} label={t("Starter parameters")} value="04" note={t("Limited reference set")} tone="blue" />
+            <MetricCard icon={FileCheck2} label={t('Reports analysed')} value={history.length} note={t("Recent workspace records")} tone="mint" />
+            <MetricCard icon={FlaskConical} label={t("Report parameters")} value="08" note={t("4 configured comparisons · 4 display-only")} tone="blue" />
             <MetricCard icon={ShieldCheck} label={t("Evidence dimensions")} value="06" note={t("Descriptive checks, not a score")} tone="purple" />
             <MetricCard icon={Database} label={t("Storage mode")} value={health?.storage === 'mongodb' ? t('Cloud DB') : health?.storage === 'memory' ? t('Local memory') : t('Checking')} note={health?.status === 'ok' ? t('API connected') : t('API connection pending')} tone="amber" />
           </div>
@@ -517,7 +547,7 @@ export default function App() {
               </div>
 
               <div className="upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); handleFile(event.dataTransfer.files?.[0]) }}>
-                <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => handleFile(event.target.files?.[0])} />
+                <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => { const file = event.target.files?.[0]; handleFile(file); event.target.value = '' }} />
                 <div className="upload-symbol"><CloudUpload size={24} /></div>
                 <div className="upload-title">{t("Drop your lab report here")}</div>
                 <div className="upload-description">{t("PDF document · up to 8 MB · text-based PDFs in this starter")}</div>
@@ -542,17 +572,17 @@ export default function App() {
                   {parameterMeta.map((parameter) => (
                     <label className="reading-field" key={parameter.key}>
                       <span className="reading-name">{parameter.label}<small>{t(parameter.unit)}</small></span>
-                      <input type="number" min="0" step="any" value={readings[parameter.key]} onChange={(event) => updateReading(parameter.key, event.target.value)} placeholder="—" />
+                      <input type="number" min="0" max="1000000" step="any" value={readings[parameter.key]} onChange={(event) => updateReading(parameter.key, event.target.value)} placeholder="—" />
                       <span className="reading-hint">{t(parameter.hint)}</span>
                     </label>
                   ))}
                 </div>
 
-                <label className="confirmation-check"><input type="checkbox" checked={confirmed} onChange={(event) => { setConfirmed(event.target.checked); if (origin === 'demo') setOrigin('user') }} /><span className="custom-check"><Check size={12} /></span><span>{t("I have reviewed the entered values and units against the original report.")}</span></label>
+                <label className="confirmation-check"><input type="checkbox" checked={confirmed} onChange={(event) => { setConfirmed(event.target.checked); if (origin === 'demo') setOrigin('user'); setResult(null) }} /><span className="custom-check"><Check size={12} /></span><span>{t("I have reviewed the entered values and units against the original report.")}</span></label>
                 {error && <div className="error-banner"><CircleAlert size={16} />{error}</div>}
                 <div className="form-actions"><button className="primary-button" type="submit" disabled={loading || extracting}>{loading ? <LoaderCircle size={17} className="spin" /> : <Sparkles size={17} />} {loading ? t('Analysing evidence…') : t('Analyse report')} <ArrowRight size={16} /></button><button className="text-button" type="button" onClick={loadDemo}><RefreshCw size={14} /> {t("Load demo data")}</button></div>
               </form>
-              <div className="starter-note"><Info size={15} /><span>{t("Starter reference set only: 4 parameters. Values and standard amendments must be verified before public use.")}</span></div>
+              <div className="starter-note"><Info size={15} /><span>{t("Eight report parameters can be displayed. Only pH, TDS, fluoride and nitrate currently have configured comparison rules; the other four are shown for review only.")}</span></div>
             </section>
 
             <aside className="right-column">
@@ -567,7 +597,7 @@ export default function App() {
                   <EvidenceMini icon={FileText} title={t("Source reference")} detail={metadata.source_reference || t("No source reference added")} state={metadata.source_reference ? 'recorded' : 'pending'} />
                   <EvidenceMini icon={BadgeCheck} title={t("User confirmation")} detail={confirmed ? t("Readings reviewed") : t("Review readings before analysis")} state={confirmed ? 'recorded' : 'review'} />
                 </div>
-                <div className="evidence-meter"><div className="meter-heading"><span>{t("Evidence fields recorded")}</span><strong>{evidenceCount}/5</strong></div><div className="meter-track"><span style={{ width: `${(evidenceCount / 6) * 100}%` }} /></div><small>{t("This is a metadata checklist, not a water-safety or confidence score.")}</small></div>
+                <div className="evidence-meter"><div className="meter-heading"><span>{t("Evidence fields recorded")}</span><strong>{evidenceCount}/6</strong></div><div className="meter-track"><span style={{ width: `${(evidenceCount / 6) * 100}%` }} /></div><small>{t("This is a metadata checklist, not a water-safety or confidence score.")}</small></div>
               </section>
 
               <section className="insight-card">
@@ -592,11 +622,11 @@ export default function App() {
           {result && <AnalysisResults result={result} />}
 
           <section className="history-section" id="history">
-            <div className="section-heading"><div><div className="eyebrow">{t("YOUR WORKSPACE")}</div><h2>{t("Recent report activity")}</h2><p>{t("Reports analysed during this browser session.")}</p></div><span className="history-count">{history.length} {t("RECORDS")}</span></div>
+            <div className="section-heading"><div><div className="eyebrow">{t("YOUR WORKSPACE")}</div><h2>{t("Recent report activity")}</h2><p>{t("Latest reports available in this workspace.")}</p></div><span className="history-count">{history.length} {t("RECORDS")}</span></div>
             {history.length === 0 ? (
               <div className="empty-history"><div className="empty-history-icon"><FileSearch size={21} /></div><div><strong>{t("No reports analysed yet")}</strong><span>{t("Your completed analyses will appear here. Try the clearly labelled sample demo to explore the workflow.")}</span></div><button onClick={loadDemo}>{t("Try sample")} <ArrowRight size={14} /></button></div>
             ) : (
-              <div className="history-table-wrap"><table className="history-table"><thead><tr><th>{t("REPORT ID")}</th><th>{t("LOCATION")}</th><th>{t("CREATED")}</th><th>{t("TYPE")}</th><th>{t("FINGERPRINT")}</th></tr></thead><tbody>{history.map((item) => <tr key={item.report_id}><td><span className="report-id"><FileText size={14} />{item.report_id.slice(0, 8)}</span></td><td>{item.metadata?.location || t('Not specified')}</td><td>{new Date(item.created_at).toLocaleString()}</td><td><span className="history-type">{item.data_origin === 'demo' ? t('Demo') : t('User report')}</span></td><td><code>{item.fingerprint_sha256.slice(0, 14)}…</code></td></tr>)}</tbody></table></div>
+              <div className="history-table-wrap"><table className="history-table"><thead><tr><th>{t("REPORT ID")}</th><th>{t("LOCATION")}</th><th>{t("CREATED")}</th><th>{t("TYPE")}</th><th>{t("FINGERPRINT")}</th><th>{t("ACTION")}</th></tr></thead><tbody>{history.map((item) => <tr key={item.report_id}><td><span className="report-id"><FileText size={14} />{item.report_id.slice(0, 8)}</span></td><td>{item.metadata?.location || t('Not specified')}</td><td>{new Date(item.created_at).toLocaleString()}</td><td><span className="history-type">{item.data_origin === 'demo' ? t('Demo') : t('User report')}</span></td><td><code>{item.fingerprint_sha256.slice(0, 14)}…</code></td><td><button type="button" className="history-open-button" aria-label={`${t('Open report')} ${item.report_id.slice(0, 8)}`} onClick={() => { setResult(item); setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }}>{t("Open report")} <ArrowUpRight size={13} /></button></td></tr>)}</tbody></table></div>
             )}
           </section>
 

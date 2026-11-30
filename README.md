@@ -122,6 +122,7 @@ The free services are suitable for a prototype/demo, not a production water-safe
 - `GET /api/v1/health`
 - `GET /api/v1/standards`
 - `POST /api/v1/analysis`
+- `GET /api/v1/reports?limit=5` (latest saved reports; limit 1–50)
 - `GET /api/v1/reports/{report_id}`
 - `POST /api/v1/reports/extract` (text-based PDF only in this starter)
 

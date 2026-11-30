@@ -7,6 +7,7 @@ React/Vite browser app -> FastAPI JSON API -> comparison/evidence services -> op
 - `GET /api/v1/health`: API and database mode
 - `GET /api/v1/standards`: reference values and disclaimer
 - `POST /api/v1/analysis`: analyse confirmed manual readings
+- `GET /api/v1/reports?limit=5`: retrieve the newest saved report records (limit 1–50)
 - `GET /api/v1/reports/{report_id}`: retrieve a stored report
 - `POST /api/v1/reports/extract`: extract text from a text-based PDF; human confirmation remains mandatory
 

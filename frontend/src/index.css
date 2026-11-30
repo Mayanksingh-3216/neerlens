@@ -439,3 +439,51 @@ html[dir="rtl"] .result-visual-foot { flex-direction: row-reverse; }
   html[dir="rtl"] .main-area { margin-right: 0; }
   html[dir="rtl"] .home-result-body { margin-right: 0; }
 }
+
+
+/* Accessibility refinements: consistent keyboard focus and reduced-motion support. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid rgba(21, 155, 139, .28);
+  outline-offset: 2px;
+}
+.home-choice:focus-within,
+.home-flag:focus-within {
+  outline: 3px solid rgba(21, 155, 139, .18);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Keep language-specific script fallbacks ordered correctly. */
+html[lang="hi"] body { font-family: 'Noto Sans Devanagari', 'DM Sans', sans-serif; }
+html[lang="gu"] body { font-family: 'Noto Sans Gujarati', 'DM Sans', sans-serif; }
+
+/* Keep the RTL drawer off-canvas on tablet layouts as well as phones. */
+@media (max-width: 980px) {
+  html[dir="rtl"] .sidebar { inset: 0 0 0 auto; transform: translateX(105%); }
+  html[dir="rtl"] .sidebar.sidebar-open { transform: translateX(0); }
+  html[dir="rtl"] .main-area { margin-right: 0; }
+}
+
+.history-open-button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 1px solid #d7eae3; border-radius: 7px; color: #247e71; background: #f7fcf9; font-size: 8px; font-weight: 700; white-space: nowrap; }
+.history-open-button:hover { border-color: #8bcdbd; color: #087d70; background: #edf8f2; }
+
+
+/* Report intelligence: explicit drinkability boundary and unassessed values. */
+.potability-banner { display:flex; gap:14px; align-items:flex-start; margin:16px 0; padding:17px; border:1px solid #e7c98e; border-radius:14px; background:linear-gradient(135deg,#fffaf0,#fff5e5); }
+.potability-warning { border-color:#e4a69a; background:linear-gradient(135deg,#fff5f2,#fff0eb); }
+.potability-unverified { border-color:#e7c98e; background:linear-gradient(135deg,#fffaf0,#fff5e5); }
+.potability-banner-icon { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; border-radius:12px; color:#8a641e; background:#f8e8c6; }
+.potability-warning .potability-banner-icon { color:#a33f2e; background:#f9ddd5; }
+.potability-banner-copy h3 { margin:4px 0 6px; color:#704e1d; font:800 16px/1.35 'Manrope',sans-serif; }
+.potability-warning .potability-banner-copy h3 { color:#963e2e; }
+.potability-banner-copy p { margin:0 0 6px; color:#765f3d; font-size:10px; line-height:1.65; }
+.potability-banner-copy small { color:#8b806e; font-size:8px; line-height:1.5; }
+.status-neutral { color:#526b76; background:#edf2f4; border:1px solid #d6e0e4; }
