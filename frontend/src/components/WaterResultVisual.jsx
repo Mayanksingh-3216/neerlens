@@ -7,7 +7,7 @@ const statusText = {
   WITHIN_ACCEPTABLE_LIMIT: 'Within acceptable limit',
   WITHIN_STATED_LIMIT: 'Within stated limit',
   ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE: 'Above acceptable within permissible',
-  ABOVE_PERMISSIBLE_LIMIT: 'Above displayed permissible limit',
+  ABOVE_DISPLAYED_PERMISSIBLE_LIMIT: 'Above displayed permissible limit',
   ABOVE_STATED_LIMIT: 'Above stated limit',
   OUTSIDE_STATED_RANGE: 'Outside stated range',
 }
@@ -16,7 +16,7 @@ export default function WaterResultVisual({ result, t }) {
   const svgRef = useRef(null)
   const comparisons = (result?.comparisons || []).slice(0, 4)
   const attention = comparisons.filter((item) => !SAFE.has(item.status))
-  const urgent = comparisons.some((item) => ['ABOVE_PERMISSIBLE_LIMIT', 'ABOVE_STATED_LIMIT', 'OUTSIDE_STATED_RANGE'].includes(item.status))
+  const urgent = comparisons.some((item) => ['ABOVE_DISPLAYED_PERMISSIBLE_LIMIT', 'ABOVE_STATED_LIMIT', 'OUTSIDE_STATED_RANGE'].includes(item.status))
   const accent = urgent ? '#f0a08b' : attention.length ? '#f2c477' : '#63dbc3'
   const title = attention.length ? t('Review the flagged parameters') : t('Parameter review snapshot')
   const reportLabel = result?.data_origin === 'demo' ? t('Simulated demo') : t('User-entered report')
@@ -32,7 +32,8 @@ export default function WaterResultVisual({ result, t }) {
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
-    URL.revokeObjectURL(url)
+    // Give the browser time to start the download before releasing the blob URL.
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const tileX = [390, 548, 706, 864]
