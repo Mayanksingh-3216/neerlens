@@ -567,3 +567,32 @@ html[lang="gu"] body { font-family: 'Noto Sans Gujarati', 'DM Sans', sans-serif;
   .assessment-meta span { font-size: 7px; }
   .upload-extraction-heading { flex-direction: column; }
 }
+
+
+.result-heading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
+.document-metadata-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 10px 0 13px; }
+.document-metadata-item { display: flex; min-width: 0; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #e6efeb; border-radius: 8px; background: #fff; }
+.document-metadata-item span { color: #8a9d9c; font-size: 8px; text-transform: capitalize; }
+.document-metadata-item strong { overflow-wrap: anywhere; color: #34565b; font-size: 9px; line-height: 1.45; }
+@media (max-width: 760px) {
+  .result-heading-actions { width: 100%; justify-content: flex-start; }
+  .document-metadata-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 420px) {
+  .document-metadata-grid { grid-template-columns: 1fr; }
+}
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff !important; }
+  .sidebar, .topbar, .welcome-actions, .analysis-panel, .right-column,
+  .home-check-section, .history-section, .page-footer,
+  .visual-download-button, .copy-button, .result-heading-actions,
+  .detail-dialog-backdrop { display: none !important; }
+  .main-area { margin: 0 !important; }
+  .page-content { padding: 0 !important; max-width: none !important; }
+  .result-section { display: block !important; }
+  .result-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .result-card, .use-assessment-section, .extraction-results-card,
+  .potability-banner, .report-integrity-card { break-inside: avoid; box-shadow: none !important; }
+  .result-visual-card { break-inside: avoid; }
+}
