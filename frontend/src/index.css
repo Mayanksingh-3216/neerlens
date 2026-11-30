@@ -487,3 +487,83 @@ html[lang="gu"] body { font-family: 'Noto Sans Gujarati', 'DM Sans', sans-serif;
 .potability-banner-copy p { margin:0 0 6px; color:#765f3d; font-size:10px; line-height:1.65; }
 .potability-banner-copy small { color:#8b806e; font-size:8px; line-height:1.5; }
 .status-neutral { color:#526b76; background:#edf2f4; border:1px solid #d6e0e4; }
+
+
+/* Advanced report intelligence, source review and accessible detail dialogs. */
+.potability-conditional { border-color: #e5c27b; background: linear-gradient(135deg, #fffaf0, #fff4dc); }
+.potability-conditional .potability-banner-icon { color: #8a641e; background: #f8e8c6; }
+.assessment-meta { display: flex; flex-wrap: wrap; gap: 7px; margin: 9px 0; }
+.assessment-meta span { padding: 5px 8px; border: 1px solid rgba(126, 104, 60, .15); border-radius: 999px; color: #6f6b5d; background: rgba(255,255,255,.58); font-size: 8px; font-weight: 700; }
+.use-assessment-section { margin: 22px 0; padding: 19px; border: 1px solid #e0ebe7; border-radius: 15px; background: #fff; }
+.use-assessment-section .section-heading { margin-bottom: 13px; }
+.use-assessment-section .section-heading h2, .parameter-register-heading h2 { margin: 5px 0; color: #24444c; font: 800 17px/1.3 'Manrope', sans-serif; }
+.use-assessment-section .section-heading p, .parameter-register-heading p { margin: 0; color: #84999a; font-size: 9px; line-height: 1.55; }
+.water-use-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.water-use-card { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 8px; padding: 13px; border: 1px solid #e3ece8; border-radius: 11px; color: #38575d; background: #fbfdfc; text-align: left; transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease; }
+.water-use-card:hover { transform: translateY(-1px); border-color: #9ccfc3; box-shadow: 0 7px 18px rgba(23,77,72,.06); }
+.water-use-label { color: #587477; font-size: 10px; font-weight: 800; }
+.water-use-card strong { color: #786a48; font-size: 9px; line-height: 1.45; }
+.water-use-card > span:last-child { display: inline-flex; align-items: center; gap: 5px; margin-top: auto; color: #178879; font-size: 8px; font-weight: 700; }
+.water-use-notice { margin: 12px 0 0; color: #879997; font-size: 8px; line-height: 1.5; }
+.parameter-register-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 15px; margin: 22px 0 12px; }
+.result-card-button { width: 100%; color: inherit; background: #fff; text-align: left; transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+.result-card-button:hover { transform: translateY(-2px); border-color: #a5d1c7; box-shadow: 0 8px 20px rgba(24,67,67,.07); }
+.result-card-button:focus-visible { outline: 3px solid rgba(21,155,139,.28); outline-offset: 2px; }
+.parameter-detail-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; color: #188c7e; font-size: 8px; font-weight: 800; }
+.upload-extraction-review { margin: 13px 0 4px; padding: 14px; border: 1px solid #dcebe6; border-radius: 12px; background: linear-gradient(145deg,#fbfefd,#f5faf8); }
+.upload-extraction-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.upload-extraction-heading > div { display: flex; flex-direction: column; gap: 4px; }
+.upload-extraction-heading strong { color: #31545b; font-size: 10px; }
+.upload-extraction-heading span { color: #879a99; font-size: 8px; }
+.upload-extraction-warnings, .extraction-warning-list { margin: 10px 0; padding: 10px 12px; border: 1px solid #f0ddb8; border-radius: 9px; color: #8b6b36; background: #fff9ed; }
+.upload-extraction-warnings > strong, .extraction-warning-list > strong { display: flex; align-items: center; gap: 6px; font-size: 9px; }
+.upload-extraction-warnings ul, .extraction-warning-list ul { display: grid; gap: 5px; margin: 7px 0 0; padding-left: 16px; color: #8a795c; font-size: 8px; line-height: 1.5; }
+.extraction-table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e4ece9; border-radius: 9px; background: #fff; }
+.extraction-table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+.extraction-table th { padding: 9px 10px; color: #7f9594; background: #f7faf9; font-size: 8px; white-space: nowrap; }
+.extraction-table td { padding: 9px 10px; border-top: 1px solid #edf2f0; color: #506d70; font-size: 8px; vertical-align: top; }
+.extraction-table select { max-width: 240px; min-height: 30px; padding: 5px 7px; border: 1px solid #d6e6e0; border-radius: 7px; color: #31565b; background: #fff; font-size: 8px; }
+.extraction-text-details { margin-top: 10px; border-top: 1px solid #e8efec; padding-top: 9px; }
+.extraction-text-details summary { color: #198779; font-size: 9px; font-weight: 800; cursor: pointer; }
+.extraction-text-details > pre { max-height: 300px; overflow: auto; padding: 11px; border-radius: 8px; color: #456167; background: #f3f8f6; font: 8px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.extraction-page-preview { margin-top: 11px; }
+.extraction-page-preview > strong { color: #527277; font-size: 9px; }
+.extraction-page-preview pre { max-height: 220px; overflow: auto; padding: 10px; border-radius: 7px; color: #4d686e; background: #f4f8f7; font: 8px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; }
+.extraction-results-card { margin: 20px 0; padding: 18px; border: 1px solid #e2ebe8; border-radius: 14px; background: #fff; }
+.extraction-results-card .section-heading { margin-bottom: 12px; }
+.extraction-results-card .section-heading h2 { margin: 5px 0; color: #25454c; font: 800 16px/1.3 'Manrope',sans-serif; }
+.extraction-results-card .section-heading p { margin: 0; color: #84999a; font-size: 9px; }
+.detail-dialog-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(11,30,37,.55); backdrop-filter: blur(5px); animation: nl-fade-in .16s ease-out; }
+.detail-dialog { width: min(560px,100%); max-height: min(82vh,760px); overflow: auto; border: 1px solid rgba(255,255,255,.72); border-radius: 18px; background: #fff; box-shadow: 0 24px 90px rgba(7,29,37,.28); animation: nl-dialog-in .18s ease-out; }
+.detail-dialog-header { position: sticky; top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding: 19px 21px 14px; border-bottom: 1px solid #eaf0ed; background: rgba(255,255,255,.96); backdrop-filter: blur(8px); }
+.detail-dialog-header h3 { margin: 5px 0 0; color: #23434b; font: 800 18px/1.3 'Manrope',sans-serif; }
+.detail-dialog-body { padding: 18px 21px; color: #587176; font-size: 10px; line-height: 1.65; }
+.detail-dialog-body h4 { margin: 17px 0 8px; color: #34575d; font-size: 11px; }
+.detail-dialog-body ul { padding-left: 17px; }
+.dialog-reading { margin-bottom: 8px; color: #173e49; font: 800 26px/1.2 'Manrope',sans-serif; }
+.dialog-reading span { color: #829695; font: 600 11px 'DM Sans',sans-serif; }
+.dialog-source-context { margin-top: 15px; padding-top: 13px; border-top: 1px solid #e8efec; }
+.dialog-source-context > strong { color: #31535a; }
+.dialog-source-context blockquote { margin: 9px 0; padding: 9px 11px; border-left: 3px solid #83c8b8; border-radius: 0 7px 7px 0; background: #f5faf8; }
+.dialog-source-context blockquote small { color: #158a7b; font-size: 8px; font-weight: 700; }
+.dialog-source-context blockquote p { margin: 5px 0 0; }
+.detail-dialog-footer { display: flex; justify-content: flex-end; padding: 13px 21px 18px; border-top: 1px solid #edf2f0; }
+@keyframes nl-fade-in { from { opacity:0; } to { opacity:1; } }
+@keyframes nl-dialog-in { from { opacity:0; transform:translateY(7px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+@media (max-width: 760px) {
+  .water-use-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .use-assessment-section { padding: 14px; }
+  .parameter-register-heading { align-items: flex-start; flex-direction: column; }
+  .potability-banner { padding: 13px; }
+  .potability-banner-copy h3 { font-size: 14px; }
+  .detail-dialog-backdrop { align-items: end; padding: 0; }
+  .detail-dialog { width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; }
+  .detail-dialog-header, .detail-dialog-body { padding-right: 16px; padding-left: 16px; }
+  .upload-extraction-review { padding: 11px; }
+}
+@media (max-width: 420px) {
+  .water-use-grid { grid-template-columns: 1fr; }
+  .assessment-meta { gap: 5px; }
+  .assessment-meta span { font-size: 7px; }
+  .upload-extraction-heading { flex-direction: column; }
+}
