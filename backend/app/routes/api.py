@@ -12,7 +12,7 @@ from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
 from app.config import settings
-from app.database.store import get_report, list_reports, save_report, storage_mode
+from app.database.store import delete_report as delete_report_record, get_report, list_reports, save_report, storage_mode
 from app.services.bis_engine import STANDARD_LABEL, compare_parameter, get_reference_set
 from app.services.evidence_engine import assess_evidence
 from app.services.pdf_extractor import extract_pdf_text
@@ -189,6 +189,13 @@ def explain_home_check(payload: HomeCheckExplanationRequest) -> dict:
 @router.get("/reports")
 def recent_reports(limit: int = Query(default=10, ge=1, le=50)) -> dict:
     return {"reports": list_reports(limit)}
+
+
+@router.delete("/reports/{report_id}")
+def remove_report(report_id: str) -> dict:
+    if not delete_report_record(report_id):
+        raise HTTPException(status_code=404, detail="Report not found.")
+    return {"deleted": True, "report_id": report_id}
 
 
 @router.get("/reports/{report_id}")
