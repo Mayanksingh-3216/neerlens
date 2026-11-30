@@ -166,14 +166,43 @@ function EvidenceMini({ icon: Icon, title, detail, state = 'pending' }) {
 function AnalysisResults({ result }) {
   const { t } = useLanguage()
   const [dialog, setDialog] = useState(null)
+  const dialogRef = useRef(null)
+  const lastFocusedRef = useRef(null)
 
   useEffect(() => {
     if (!dialog) return undefined
+    lastFocusedRef.current = document.activeElement
+    const dialogNode = dialogRef.current
+    const focusable = () => dialogNode?.querySelectorAll(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ) || []
+    const first = focusable()[0]
+    first?.focus()
+
     function onKeyDown(event) {
-      if (event.key === 'Escape') setDialog(null)
+      if (event.key === 'Escape') {
+        setDialog(null)
+        return
+      }
+      if (event.key === 'Tab') {
+        const items = Array.from(focusable())
+        if (!items.length) return
+        const firstItem = items[0]
+        const lastItem = items[items.length - 1]
+        if (event.shiftKey && document.activeElement === firstItem) {
+          event.preventDefault()
+          lastItem.focus()
+        } else if (!event.shiftKey && document.activeElement === lastItem) {
+          event.preventDefault()
+          firstItem.focus()
+        }
+      }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      lastFocusedRef.current?.focus?.()
+    }
   }, [dialog])
 
   if (!result) return null
@@ -209,9 +238,21 @@ function AnalysisResults({ result }) {
           <h2>{t("Your report, understood.")}</h2>
           <p>{t("Each reading is compared individually. This is not a water-safety certificate.")}</p>
         </div>
-        <span className={`origin-tag ${result.data_origin === 'demo' ? 'origin-demo' : ''}`}>
-          {result.data_origin === 'demo' ? t('SIMULATED DEMO') : t('USER-ENTERED DATA')}
-        </span>
+        <div className="result-heading-actions">
+          <button type="button" className="outline-button" onClick={() => {
+            const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' })
+            const url = URL.createObjectURL(blob)
+            const anchor = document.createElement('a')
+            anchor.href = url
+            anchor.download = `neerlens-report-${result.report_id?.slice(0, 8) || 'analysis'}.json`
+            anchor.click()
+            URL.revokeObjectURL(url)
+          }}>{t("Download JSON")}</button>
+          <button type="button" className="outline-button" onClick={() => window.print()}>{t("Print / Save PDF")}</button>
+          <span className={`origin-tag ${result.data_origin === 'demo' ? 'origin-demo' : ''}`}>
+            {result.data_origin === 'demo' ? t('SIMULATED DEMO') : t('USER-ENTERED DATA')}
+          </span>
+        </div>
       </div>
 
       <div className={`potability-banner ${assessmentClass}`}>
@@ -299,6 +340,16 @@ function AnalysisResults({ result }) {
               <ul>{extraction.warnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
             </div>
           )}
+          {extraction.document_metadata && Object.keys(extraction.document_metadata).length > 0 && (
+            <div className="document-metadata-grid">
+              {Object.entries(extraction.document_metadata).map(([key, value]) => (
+                <div className="document-metadata-item" key={key}>
+                  <span>{t(key.replaceAll('_', ' '))}</span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+          )}
           {extractionRecords.length > 0 && (
             <div className="extraction-table-wrap">
               <table className="extraction-table">
@@ -361,7 +412,7 @@ function AnalysisResults({ result }) {
           className="detail-dialog-backdrop"
           onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(null) }}
         >
-          <section className="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title">
+          <section ref={dialogRef} className="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title">
             <div className="detail-dialog-header">
               <div>
                 <div className="eyebrow">{dialog.type === 'parameter' ? t("PARAMETER DETAIL") : t("WATER USE DETAIL")}</div>
