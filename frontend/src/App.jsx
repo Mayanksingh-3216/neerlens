@@ -32,7 +32,7 @@ import {
   Waves,
   X,
 } from 'lucide-react'
-import { analyzeReport, extractPdf, getHealth, listReports, explainHomeCheck } from './lib/api'
+import { analyzeReport, extractPdf, getHealth, listReports, deleteReport, explainHomeCheck } from './lib/api'
 import { useLanguage } from './lib/i18n.jsx'
 import WaterResultVisual from './components/WaterResultVisual'
 
@@ -669,6 +669,10 @@ export default function App() {
   const [origin, setOrigin] = useState('user')
   const [result, setResult] = useState(null)
   const [history, setHistory] = useState([])
+  const [historySearch, setHistorySearch] = useState('')
+  const [pendingDelete, setPendingDelete] = useState(null)
+  const [deletingReport, setDeletingReport] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [loading, setLoading] = useState(false)
   const [extracting, setExtracting] = useState(false)
   const [error, setError] = useState('')
@@ -679,11 +683,26 @@ export default function App() {
 
   useEffect(() => {
     getHealth().then(setHealth).catch(() => setHealth({ status: 'offline', storage: 'unknown' }))
-    listReports(5).then((data) => setHistory(Array.isArray(data.reports) ? data.reports : [])).catch(() => setHistory([]))
+    listReports(50).then((data) => setHistory(Array.isArray(data.reports) ? data.reports : [])).catch(() => setHistory([]))
   }, [])
+
+  useEffect(() => {
+    if (!pendingDelete) return undefined
+    function onKeyDown(event) {
+      if (event.key === 'Escape' && !deletingReport) setPendingDelete(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [pendingDelete, deletingReport])
 
   const filledCount = useMemo(() => Object.values(readings).filter((value) => value !== '').length, [readings])
   const evidenceCount = useMemo(() => [metadata.sample_date, metadata.location, metadata.source_type, metadata.laboratory, metadata.source_reference, confirmed].filter(Boolean).length, [metadata, confirmed])
+  const filteredHistory = useMemo(() => {
+    const query = historySearch.trim().toLowerCase()
+    if (!query) return history
+    return history.filter((item) => [item.report_id, item.metadata?.location, item.metadata?.source_type, item.data_origin]
+      .some((value) => String(value || '').toLowerCase().includes(query)))
+  }, [history, historySearch])
 
   function navigate(id) {
     setActiveNav(id)
@@ -765,7 +784,7 @@ export default function App() {
     try {
       const data = await analyzeReport({ ...metadata, readings: numericReadings, user_confirmed: confirmed, data_origin: origin, extraction: extractionData })
       setResult(data)
-      setHistory((items) => [data, ...items].slice(0, 5))
+      setHistory((items) => [data, ...items].slice(0, 50))
       setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
     } catch (err) {
       setError(`${err.message}. ${t('Check that the FastAPI backend is running at the configured API URL.')}`)
@@ -940,13 +959,99 @@ export default function App() {
           {result && <AnalysisResults result={result} />}
 
           <section className="history-section" id="history">
-            <div className="section-heading"><div><div className="eyebrow">{t("YOUR WORKSPACE")}</div><h2>{t("Recent report activity")}</h2><p>{t("Latest reports available in this workspace.")}</p></div><span className="history-count">{history.length} {t("RECORDS")}</span></div>
+            <div className="section-heading history-heading">
+              <div>
+                <div className="eyebrow">{t("YOUR WORKSPACE")}</div>
+                <h2>{t("Recent report activity")}</h2>
+                <p>{t("Latest reports available in this workspace.")}</p>
+              </div>
+              <span className="history-count">{history.length} {t("RECORDS")}</span>
+            </div>
+            {history.length > 0 && (
+              <label className="history-search">
+                <FileSearch size={16} />
+                <input
+                  type="search"
+                  value={historySearch}
+                  onChange={(event) => setHistorySearch(event.target.value)}
+                  placeholder={t("Search report ID, location or source")}
+                  aria-label={t("Search report ID, location or source")}
+                />
+                {historySearch && <button type="button" onClick={() => setHistorySearch('')} aria-label={t("Clear search")}>×</button>}
+              </label>
+            )}
             {history.length === 0 ? (
-              <div className="empty-history"><div className="empty-history-icon"><FileSearch size={21} /></div><div><strong>{t("No reports analysed yet")}</strong><span>{t("Your completed analyses will appear here. Try the clearly labelled sample demo to explore the workflow.")}</span></div><button onClick={loadDemo}>{t("Try sample")} <ArrowRight size={14} /></button></div>
+              <div className="empty-history">
+                <div className="empty-history-icon"><FileSearch size={21} /></div>
+                <div><strong>{t("No reports analysed yet")}</strong><span>{t("Your completed analyses will appear here. Try the clearly labelled sample demo to explore the workflow.")}</span></div>
+                <button onClick={loadDemo}>{t("Try sample")} <ArrowRight size={14} /></button>
+              </div>
+            ) : filteredHistory.length === 0 ? (
+              <div className="empty-history history-no-match">
+                <div className="empty-history-icon"><FileSearch size={21} /></div>
+                <div><strong>{t("No reports match this search")}</strong><span>{t("Try another report ID, location or water source.")}</span></div>
+              </div>
             ) : (
-              <div className="history-table-wrap"><table className="history-table"><thead><tr><th>{t("REPORT ID")}</th><th>{t("LOCATION")}</th><th>{t("CREATED")}</th><th>{t("TYPE")}</th><th>{t("FINGERPRINT")}</th><th>{t("ACTION")}</th></tr></thead><tbody>{history.map((item) => <tr key={item.report_id}><td><span className="report-id"><FileText size={14} />{item.report_id.slice(0, 8)}</span></td><td>{item.metadata?.location || t('Not specified')}</td><td>{new Date(item.created_at).toLocaleString()}</td><td><span className="history-type">{item.data_origin === 'demo' ? t('Demo') : t('User report')}</span></td><td><code>{item.fingerprint_sha256.slice(0, 14)}…</code></td><td><button type="button" className="history-open-button" aria-label={`${t('Open report')} ${item.report_id.slice(0, 8)}`} onClick={() => { setResult(item); setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }}>{t("Open report")} <ArrowUpRight size={13} /></button></td></tr>)}</tbody></table></div>
+              <div className="history-table-wrap">
+                <table className="history-table">
+                  <thead><tr><th>{t("REPORT ID")}</th><th>{t("LOCATION")}</th><th>{t("CREATED")}</th><th>{t("TYPE")}</th><th>{t("FINGERPRINT")}</th><th>{t("ACTION")}</th></tr></thead>
+                  <tbody>
+                    {filteredHistory.map((item) => (
+                      <tr key={item.report_id}>
+                        <td><span className="report-id"><FileText size={14} />{item.report_id.slice(0, 8)}</span></td>
+                        <td>{item.metadata?.location || t('Not specified')}</td>
+                        <td>{new Date(item.created_at).toLocaleString()}</td>
+                        <td><span className="history-type">{item.data_origin === 'demo' ? t('Demo') : t('User report')}</span></td>
+                        <td><code>{item.fingerprint_sha256.slice(0, 14)}…</code></td>
+                        <td>
+                          <div className="history-row-actions">
+                            <button type="button" className="history-open-button" aria-label={t('Open report') + ' ' + item.report_id.slice(0, 8)} onClick={() => { setResult(item); setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }}>{t("Open report")} <ArrowUpRight size={13} /></button>
+                            <button type="button" className="history-delete-button" aria-label={t('Delete report') + ' ' + item.report_id.slice(0, 8)} onClick={() => { setPendingDelete(item); setDeleteError('') }}>{t("Delete")}</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
+
+          {pendingDelete && (
+            <div className="detail-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingReport) setPendingDelete(null) }}>
+              <section className="detail-dialog delete-report-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-report-title">
+                <div className="detail-dialog-header">
+                  <div>
+                    <div className="eyebrow">{t("REPORT HISTORY")}</div>
+                    <h3 id="delete-report-title">{t("Delete saved report?")}</h3>
+                  </div>
+                  <button type="button" className="icon-button" onClick={() => setPendingDelete(null)} disabled={deletingReport} aria-label={t("Close details")}><X size={19} /></button>
+                </div>
+                <div className="detail-dialog-body">
+                  <p>{t("Are you sure you want to delete this saved report? This action cannot be undone.")}</p>
+                  <strong>{pendingDelete.report_id}</strong>
+                  {deleteError && <div className="error-banner">{deleteError}</div>}
+                </div>
+                <div className="detail-dialog-footer">
+                  <button type="button" className="text-button" onClick={() => setPendingDelete(null)} disabled={deletingReport}>{t("Cancel")}</button>
+                  <button type="button" className="history-confirm-delete" onClick={async () => {
+                    setDeletingReport(true)
+                    setDeleteError('')
+                    try {
+                      await deleteReport(pendingDelete.report_id)
+                      setHistory((items) => items.filter((item) => item.report_id !== pendingDelete.report_id))
+                      setResult((current) => current?.report_id === pendingDelete.report_id ? null : current)
+                      setPendingDelete(null)
+                    } catch (error) {
+                      setDeleteError(error.message || t("Could not delete this report."))
+                    } finally {
+                      setDeletingReport(false)
+                    }
+                  }} disabled={deletingReport}>{deletingReport ? t("Deleting…") : t("Delete report")}</button>
+                </div>
+              </section>
+            </div>
+          )}
 
           <footer className="page-footer"><div className="footer-brand"><Droplet size={16} fill="currentColor" /> neerlens<span>.</span></div><span>{t("Built for clearer water evidence · SDG 6")}</span><span className="footer-disclaimer">{t("Not a laboratory or water-safety certification service.")}</span></footer>
         </div>
