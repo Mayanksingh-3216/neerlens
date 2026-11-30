@@ -71,7 +71,7 @@ def test_analysis_accepts_all_eight_report_parameters_and_marks_extended_values_
     assert len(extended) == 4
     assert all(item["status"] == "NOT_ASSESSED_NO_REFERENCE" for item in extended)
     assert report["potability_assessment"]["is_drinkable_confirmed"] is False
-    assert report["potability_assessment"]["status"] == "NOT_CONFIRMED_SAFE"
+    assert report["potability_assessment"]["status"] == "INSUFFICIENT_INFORMATION"
 
 
 def test_pdf_extractor_finds_eight_parameters(monkeypatch):
@@ -79,7 +79,7 @@ def test_pdf_extractor_finds_eight_parameters(monkeypatch):
 
     class FakePage:
         def extract_text(self):
-            return "pH\\n7.2\\nTDS\\n420\\nFluoride\\n0.7\\nNitrate\\n18\\nIron\\n0.24\\nArsenic\\n0.008\\nLead\\n0.003\\nHardness\\n180"
+            return "pH\n7.2\nTDS\n420\nFluoride\n0.7\nNitrate\n18\nIron\n0.24\nArsenic\n0.008\nLead\n0.003\nHardness\n180"
 
     class FakePdf:
         pages = [FakePage()]
@@ -155,8 +155,8 @@ def test_pdf_extractor_retains_repeated_values_as_conflicts(monkeypatch):
 
     class FakePdf:
         pages = [
-            FakePage("pH 7.2 pH units\\nTDS 420 mg/L\\nIron 0.24 mg/L"),
-            FakePage("TDS 610 mg/L\\nArsenic 0.008 mg/L\\nLead 0.003 mg/L\\nHardness 180 mg/L"),
+            FakePage("pH 7.2 pH units\nTDS 420 mg/L\nIron 0.24 mg/L"),
+            FakePage("TDS 610 mg/L\nArsenic 0.008 mg/L\nLead 0.003 mg/L\nHardness 180 mg/L"),
         ]
         def __enter__(self):
             return self
