@@ -165,42 +165,244 @@ function EvidenceMini({ icon: Icon, title, detail, state = 'pending' }) {
 
 function AnalysisResults({ result }) {
   const { t } = useLanguage()
+  const [dialog, setDialog] = useState(null)
+
+  useEffect(() => {
+    if (!dialog) return undefined
+    function onKeyDown(event) {
+      if (event.key === 'Escape') setDialog(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [dialog])
+
   if (!result) return null
+
+  const assessment = result.potability_assessment || {}
+  const waterUses = result.water_use_assessment?.uses || []
+  const extraction = result.extraction || null
+  const extractionRecords = extraction?.parameter_records || []
+  const assessmentClass = assessment.status === 'POTENTIAL_CONCERN'
+    ? 'potability-warning'
+    : assessment.status === 'CONDITIONAL_REVIEW'
+      ? 'potability-conditional'
+      : 'potability-unverified'
+
+  function statusLabel(status) {
+    const labels = {
+      NOT_RECOMMENDED_BASED_ON_DETECTED_CONCERN: 'Not recommended based on detected concern',
+      CONDITIONAL_FURTHER_CHECKS_REQUIRED: 'Conditional — further checks required',
+      NOT_ASSESSED_INSUFFICIENT_EVIDENCE: 'Not assessed — insufficient evidence',
+    }
+    return t(labels[status] || status || 'Not assessed')
+  }
+
+  const selectedParameterRecord = dialog?.type === 'parameter'
+    ? extractionRecords.find((item) => item.parameter === dialog.item.parameter)
+    : null
+
   return (
     <section className="result-section" id="results">
       <div className="section-heading result-heading">
-        <div><div className="eyebrow">{t("ANALYSIS OUTPUT")}</div><h2>{t("Your report, understood.")}</h2><p>{t("Each reading is compared individually. This is not a water-safety certificate.")}</p></div>
-        <span className={`origin-tag ${result.data_origin === 'demo' ? 'origin-demo' : ''}`}>{result.data_origin === 'demo' ? t('SIMULATED DEMO') : t('USER-ENTERED DATA')}</span>
+        <div>
+          <div className="eyebrow">{t("ANALYSIS OUTPUT")}</div>
+          <h2>{t("Your report, understood.")}</h2>
+          <p>{t("Each reading is compared individually. This is not a water-safety certificate.")}</p>
+        </div>
+        <span className={`origin-tag ${result.data_origin === 'demo' ? 'origin-demo' : ''}`}>
+          {result.data_origin === 'demo' ? t('SIMULATED DEMO') : t('USER-ENTERED DATA')}
+        </span>
       </div>
-      <div className={`potability-banner ${result.potability_assessment?.status === 'POTENTIAL_CONCERN' ? 'potability-warning' : 'potability-unverified'}`}>
+
+      <div className={`potability-banner ${assessmentClass}`}>
         <div className="potability-banner-icon"><ShieldCheck size={22} /></div>
         <div className="potability-banner-copy">
           <div className="eyebrow">{t("DRINKING-WATER SUITABILITY SCREEN")}</div>
-          <h3>{t(result.potability_assessment?.title || "Not confirmed safe to drink")}</h3>
-          <p>{t(result.potability_assessment?.message || "This limited report cannot establish potability. Use a competent laboratory and follow official local advice.")}</p>
+          <h3>{t(assessment.title || "Not confirmed safe to drink")}</h3>
+          <p>{t(assessment.message || "This limited report cannot establish potability. Use a competent laboratory and follow official local advice.")}</p>
+          <div className="assessment-meta">
+            <span>{assessment.configured_comparisons ?? result.comparisons.length} {t("configured comparisons")}</span>
+            <span>{assessment.total_parameters ?? result.comparisons.length} {t("reported parameters")}</span>
+            <span>{(assessment.missing_tests || []).length} {t("evidence gaps to review")}</span>
+          </div>
           <small>{t("NeerLens does not certify water as drinkable. This screen is not a substitute for complete chemical and microbiological testing.")}</small>
         </div>
       </div>
+
       <WaterResultVisual result={result} t={t} />
+
+      <section className="use-assessment-section">
+        <div className="section-heading">
+          <div>
+            <div className="eyebrow">{t("USE-SPECIFIC REVIEW")}</div>
+            <h2>{t("What can this water be used for?")}</h2>
+            <p>{t("Each use needs its own verified criteria. An unassessed use is not a safe-use recommendation.")}</p>
+          </div>
+        </div>
+        <div className="water-use-grid">
+          {waterUses.map((use) => (
+            <button
+              type="button"
+              key={use.key}
+              className="water-use-card"
+              onClick={() => setDialog({ type: 'use', item: use })}
+            >
+              <span className="water-use-label">{t(use.label)}</span>
+              <strong>{statusLabel(use.status)}</strong>
+              <span>{t("View reasons and missing evidence")} <ArrowUpRight size={13} /></span>
+            </button>
+          ))}
+        </div>
+        {result.water_use_assessment?.notice && (
+          <p className="water-use-notice">{t(result.water_use_assessment.notice)}</p>
+        )}
+      </section>
+
+      <div className="parameter-register-heading">
+        <div>
+          <div className="eyebrow">{t("DETECTED PARAMETER REGISTER")}</div>
+          <h2>{t("All reported readings")}</h2>
+          <p>{t("Open any parameter to review its reference, explanation and PDF source context.")}</p>
+        </div>
+        <span className="history-count">{result.comparisons.length} {t("PARAMETERS")}</span>
+      </div>
       <div className="result-grid">
         {result.comparisons.map((item) => (
-          <article className="result-card" key={item.parameter}>
+          <button
+            type="button"
+            className="result-card result-card-button"
+            key={item.parameter}
+            onClick={() => setDialog({ type: 'parameter', item })}
+          >
             <div className="result-card-top"><span>{t(item.label)}</span><StatusPill status={item.status} /></div>
             <div className="result-reading">{item.value}<small>{item.unit}</small></div>
             <div className="reference-line"><span>{t("REFERENCE")}</span><strong>{t(item.reference)}</strong></div>
             <p>{t(item.message)}</p>
-          </article>
+            <span className="parameter-detail-link">{t("View parameter details")} <ArrowUpRight size={13} /></span>
+          </button>
         ))}
       </div>
+
+      {extraction && (
+        <section className="extraction-results-card">
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">{t("DOCUMENT PROVENANCE")}</div>
+              <h2>{t("PDF extraction review")}</h2>
+              <p>{extraction.page_count || 0} {t("pages")} · {extraction.extracted_characters || 0} {t("characters extracted")}</p>
+            </div>
+            <span className="history-count">{extractionRecords.length} {t("DETECTED")}</span>
+          </div>
+          {extraction.warnings?.length > 0 && (
+            <div className="extraction-warning-list">
+              <strong><Info size={15} /> {t("Review warnings")}</strong>
+              <ul>{extraction.warnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
+            </div>
+          )}
+          {extractionRecords.length > 0 && (
+            <div className="extraction-table-wrap">
+              <table className="extraction-table">
+                <thead><tr><th>{t("Parameter")}</th><th>{t("Value")}</th><th>{t("Unit")}</th><th>{t("Source page")}</th><th>{t("Review status")}</th></tr></thead>
+                <tbody>
+                  {extractionRecords.map((item) => (
+                    <tr key={item.parameter}>
+                      <td>{t(item.parameter)}</td>
+                      <td>{item.conflicting_values ? t("Conflicting values") : item.value ?? '—'}</td>
+                      <td>{item.unit_detected || t("Unit missing")}</td>
+                      <td>{(item.page_numbers || [item.page_number]).filter(Boolean).join(', ') || '—'}</td>
+                      <td>{t(item.review_status || "Review required")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {extraction.pages?.length > 0 && (
+            <details className="extraction-text-details">
+              <summary>{t("View extracted page text and context")}</summary>
+              {extraction.pages.map((page) => (
+                <div className="extraction-page-preview" key={page.page_number}>
+                  <strong>{t("Page")} {page.page_number} · {t(page.extraction_method)}</strong>
+                  <pre>{page.text_excerpt || t("No selectable text found on this page.")}</pre>
+                </div>
+              ))}
+            </details>
+          )}
+        </section>
+      )}
+
       <div className="report-integrity-card">
         <div className="integrity-icon"><Fingerprint size={21} /></div>
-        <div className="integrity-copy"><strong>{t("Report fingerprint generated")}</strong><span>{t("SHA-256 · Use this fingerprint to identify this saved record.")}</span><code>{result.fingerprint_sha256}</code></div>
-        <button className="copy-button" onClick={() => navigator.clipboard?.writeText(result.fingerprint_sha256)}><ClipboardCheck size={15} /> {t("Copy")}</button>
+        <div className="integrity-copy">
+          <strong>{t("Report fingerprint generated")}</strong>
+          <span>{t("SHA-256 · Use this fingerprint to identify this saved record.")}</span>
+          <code>{result.fingerprint_sha256}</code>
+        </div>
+        <button className="copy-button" onClick={() => navigator.clipboard?.writeText(result.fingerprint_sha256)}>
+          <ClipboardCheck size={15} /> {t("Copy")}
+        </button>
       </div>
       {result.evidence?.caveats?.length > 0 && (
-        <div className="caveat-card"><div className="caveat-title"><Info size={17} /> {t("Evidence limitations to review")}</div><ul>{result.evidence.caveats.map((item, index) => <li key={index}>{t(item)}</li>)}</ul></div>
+        <div className="caveat-card">
+          <div className="caveat-title"><Info size={17} /> {t("Evidence limitations to review")}</div>
+          <ul>{result.evidence.caveats.map((item, index) => <li key={index}>{t(item)}</li>)}</ul>
+        </div>
+      )}
+      {assessment.missing_tests?.length > 0 && (
+        <div className="caveat-card">
+          <div className="caveat-title"><Info size={17} /> {t("Additional evidence required")}</div>
+          <ul>{assessment.missing_tests.map((item, index) => <li key={index}>{t(item)}</li>)}</ul>
+        </div>
       )}
       <div className="result-disclaimer"><ShieldCheck size={17} /><span>{t(result.notice)}</span></div>
+
+      {dialog && (
+        <div
+          className="detail-dialog-backdrop"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(null) }}
+        >
+          <section className="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title">
+            <div className="detail-dialog-header">
+              <div>
+                <div className="eyebrow">{dialog.type === 'parameter' ? t("PARAMETER DETAIL") : t("WATER USE DETAIL")}</div>
+                <h3 id="detail-dialog-title">{dialog.type === 'parameter' ? t(dialog.item.label) : t(dialog.item.label)}</h3>
+              </div>
+              <button type="button" className="icon-button" onClick={() => setDialog(null)} aria-label={t("Close details")}><X size={19} /></button>
+            </div>
+            {dialog.type === 'parameter' ? (
+              <div className="detail-dialog-body">
+                <div className="dialog-reading">{dialog.item.value} <span>{dialog.item.unit}</span></div>
+                <StatusPill status={dialog.item.status} />
+                <p>{t(dialog.item.message)}</p>
+                <div className="reference-line"><span>{t("REFERENCE")}</span><strong>{t(dialog.item.reference)}</strong></div>
+                {dialog.item.explanation && <p>{t(dialog.item.explanation)}</p>}
+                {selectedParameterRecord && (
+                  <div className="dialog-source-context">
+                    <strong>{t("Original PDF context")}</strong>
+                    <p>{t("Pages")}: {(selectedParameterRecord.page_numbers || [selectedParameterRecord.page_number]).filter(Boolean).join(', ') || '—'}</p>
+                    {(selectedParameterRecord.occurrences || []).slice(0, 5).map((occurrence, index) => (
+                      <blockquote key={index}>
+                        <small>{t("Page")} {occurrence.page_number} · {occurrence.extraction_method}</small>
+                        <p>{occurrence.source_context}</p>
+                      </blockquote>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="detail-dialog-body">
+                <strong>{statusLabel(dialog.item.status)}</strong>
+                <p>{t(dialog.item.reason)}</p>
+                <h4>{t("Missing evidence / criteria")}</h4>
+                <ul>{(dialog.item.missing_evidence || []).map((item, index) => <li key={index}>{t(item)}</li>)}</ul>
+              </div>
+            )}
+            <div className="detail-dialog-footer">
+              <button type="button" className="primary-button" onClick={() => setDialog(null)}>{t("Close")}</button>
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   )
 }
