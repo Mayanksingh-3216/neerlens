@@ -14,8 +14,9 @@ const statusText = {
 
 export default function WaterResultVisual({ result, t }) {
   const svgRef = useRef(null)
-  const comparisons = (result?.comparisons || []).slice(0, 4)
-  const attention = comparisons.filter((item) => !SAFE.has(item.status))
+  const comparisons = (result?.comparisons || []).slice(0, 8)
+  const unassessed = new Set(['NOT_ASSESSED_NO_REFERENCE'])
+  const attention = comparisons.filter((item) => !SAFE.has(item.status) && !unassessed.has(item.status))
   const urgent = comparisons.some((item) => ['ABOVE_DISPLAYED_PERMISSIBLE_LIMIT', 'ABOVE_STATED_LIMIT', 'OUTSIDE_STATED_RANGE'].includes(item.status))
   const accent = urgent ? '#f0a08b' : attention.length ? '#f2c477' : '#63dbc3'
   const title = attention.length ? t('Review the flagged parameters') : t('Parameter review snapshot')
@@ -50,7 +51,7 @@ export default function WaterResultVisual({ result, t }) {
         </button>
       </div>
       <div className="result-visual-art">
-        <svg ref={svgRef} width="1080" height="390" viewBox="0 0 1080 390" role="img" aria-label={title} xmlns="http://www.w3.org/2000/svg">
+        <svg ref={svgRef} width="1080" height="520" viewBox="0 0 1080 520" role="img" aria-label={title} xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="nl-visual-bg" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#0b2939" />
@@ -79,23 +80,25 @@ export default function WaterResultVisual({ result, t }) {
           <text x="390" y="141" fill="#d0e9e4" fontFamily="Arial, sans-serif" fontSize="15">{attention.length ? `${attention.length} ${t('parameter(s) need attention in this limited comparison.')}` : t('No threshold flags in the parameters displayed.')}</text>
           <rect x="390" y="165" width="630" height="1" fill="#ffffff" opacity=".2" />
           {comparisons.map((item, index) => {
-            const x = tileX[index]
+            const x = tileX[index % 4]
+            const y = index < 4 ? 188 : 326
             const good = SAFE.has(item.status)
-            const tileColor = good ? '#78e0bf' : item.status === 'ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE' ? '#f4c979' : '#f0a08b'
+            const notAssessed = unassessed.has(item.status)
+            const tileColor = notAssessed ? '#c5d1d5' : good ? '#78e0bf' : item.status === 'ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE' ? '#f4c979' : '#f0a08b'
             const readableValue = `${item.value} ${item.unit || ''}`.trim()
             return (
               <g key={item.parameter}>
-                <rect x={x} y="188" width="146" height="125" rx="13" fill="#ffffff" opacity=".085" stroke="#ffffff" strokeOpacity=".14" />
-                <circle cx={x + 18} cy="210" r="5" fill={tileColor} />
-                <text x={x + 30} y="215" fill="#c8eae2" fontFamily="Arial, sans-serif" fontSize="12">{t(item.label).slice(0, 16)}</text>
-                <text x={x + 14} y="258" fill="#ffffff" fontFamily="Arial, sans-serif" fontSize="23" fontWeight="700">{readableValue.slice(0, 15)}</text>
-                <text x={x + 14} y="285" fill={tileColor} fontFamily="Arial, sans-serif" fontSize="10">{t(statusText[item.status] || 'Not analysed').slice(0, 23)}</text>
+                <rect x={x} y={y} width="146" height="120" rx="13" fill="#ffffff" opacity=".085" stroke="#ffffff" strokeOpacity=".14" />
+                <circle cx={x + 18} cy={y + 22} r="5" fill={tileColor} />
+                <text x={x + 30} y={y + 27} fill="#c8eae2" fontFamily="Arial, sans-serif" fontSize="12">{t(item.label).slice(0, 16)}</text>
+                <text x={x + 14} y={y + 68} fill="#ffffff" fontFamily="Arial, sans-serif" fontSize="23" fontWeight="700">{readableValue.slice(0, 15)}</text>
+                <text x={x + 14} y={y + 94} fill={tileColor} fontFamily="Arial, sans-serif" fontSize="10">{t(statusText[item.status] || (notAssessed ? 'Reference not configured' : 'Not analysed')).slice(0, 23)}</text>
               </g>
             )
           })}
           {comparisons.length === 0 && <text x="390" y="240" fill="#ffffff" fontFamily="Arial, sans-serif" fontSize="18">{t('No readings available for this visual.')}</text>}
-          <text x="390" y="351" fill="#c2e6df" fontFamily="Arial, sans-serif" fontSize="12">{comparisons.length} {t('parameters compared')} · {reportLabel}</text>
-          <text x="1020" y="351" fill="#c2e6df" textAnchor="end" fontFamily="Arial, sans-serif" fontSize="12">{t('Not a safety certificate')}</text>
+          <text x="390" y="492" fill="#c2e6df" fontFamily="Arial, sans-serif" fontSize="12">{comparisons.length} {t('report parameters displayed')} · {reportLabel}</text>
+          <text x="1020" y="492" fill="#c2e6df" textAnchor="end" fontFamily="Arial, sans-serif" fontSize="12">{t('Not a safety certificate')}</text>
         </svg>
       </div>
       <div className="result-visual-foot"><span><i style={{ background: accent }} />{title}</span><span>{t('This visual summarises entered data; it does not certify drinking-water safety.')}</span></div>
