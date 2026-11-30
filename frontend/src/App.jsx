@@ -32,7 +32,7 @@ import {
   Waves,
   X,
 } from 'lucide-react'
-import { analyzeReport, extractPdf, getHealth, explainHomeCheck } from './lib/api'
+import { analyzeReport, extractPdf, getHealth, listReports, explainHomeCheck } from './lib/api'
 import { useLanguage } from './lib/i18n.jsx'
 import WaterResultVisual from './components/WaterResultVisual'
 
@@ -410,6 +410,7 @@ export default function App() {
 
   useEffect(() => {
     getHealth().then(setHealth).catch(() => setHealth({ status: 'offline', storage: 'unknown' }))
+    listReports(5).then((data) => setHistory(Array.isArray(data.reports) ? data.reports : [])).catch(() => setHistory([]))
   }, [])
 
   const filledCount = useMemo(() => Object.values(readings).filter((value) => value !== '').length, [readings])
@@ -517,7 +518,7 @@ export default function App() {
           </div>
 
           <div className="metrics-grid">
-            <MetricCard icon={FileCheck2} label={t('Reports analysed')} value={history.length} note={t("In this browser session")} tone="mint" />
+            <MetricCard icon={FileCheck2} label={t('Reports analysed')} value={history.length} note={t("Recent workspace records")} tone="mint" />
             <MetricCard icon={FlaskConical} label={t("Starter parameters")} value="04" note={t("Limited reference set")} tone="blue" />
             <MetricCard icon={ShieldCheck} label={t("Evidence dimensions")} value="06" note={t("Descriptive checks, not a score")} tone="purple" />
             <MetricCard icon={Database} label={t("Storage mode")} value={health?.storage === 'mongodb' ? t('Cloud DB') : health?.storage === 'memory' ? t('Local memory') : t('Checking')} note={health?.status === 'ok' ? t('API connected') : t('API connection pending')} tone="amber" />
@@ -606,11 +607,11 @@ export default function App() {
           {result && <AnalysisResults result={result} />}
 
           <section className="history-section" id="history">
-            <div className="section-heading"><div><div className="eyebrow">{t("YOUR WORKSPACE")}</div><h2>{t("Recent report activity")}</h2><p>{t("Reports analysed during this browser session.")}</p></div><span className="history-count">{history.length} {t("RECORDS")}</span></div>
+            <div className="section-heading"><div><div className="eyebrow">{t("YOUR WORKSPACE")}</div><h2>{t("Recent report activity")}</h2><p>{t("Latest reports available in this workspace.")}</p></div><span className="history-count">{history.length} {t("RECORDS")}</span></div>
             {history.length === 0 ? (
               <div className="empty-history"><div className="empty-history-icon"><FileSearch size={21} /></div><div><strong>{t("No reports analysed yet")}</strong><span>{t("Your completed analyses will appear here. Try the clearly labelled sample demo to explore the workflow.")}</span></div><button onClick={loadDemo}>{t("Try sample")} <ArrowRight size={14} /></button></div>
             ) : (
-              <div className="history-table-wrap"><table className="history-table"><thead><tr><th>{t("REPORT ID")}</th><th>{t("LOCATION")}</th><th>{t("CREATED")}</th><th>{t("TYPE")}</th><th>{t("FINGERPRINT")}</th></tr></thead><tbody>{history.map((item) => <tr key={item.report_id}><td><span className="report-id"><FileText size={14} />{item.report_id.slice(0, 8)}</span></td><td>{item.metadata?.location || t('Not specified')}</td><td>{new Date(item.created_at).toLocaleString()}</td><td><span className="history-type">{item.data_origin === 'demo' ? t('Demo') : t('User report')}</span></td><td><code>{item.fingerprint_sha256.slice(0, 14)}…</code></td></tr>)}</tbody></table></div>
+              <div className="history-table-wrap"><table className="history-table"><thead><tr><th>{t("REPORT ID")}</th><th>{t("LOCATION")}</th><th>{t("CREATED")}</th><th>{t("TYPE")}</th><th>{t("FINGERPRINT")}</th><th>{t("ACTION")}</th></tr></thead><tbody>{history.map((item) => <tr key={item.report_id}><td><span className="report-id"><FileText size={14} />{item.report_id.slice(0, 8)}</span></td><td>{item.metadata?.location || t('Not specified')}</td><td>{new Date(item.created_at).toLocaleString()}</td><td><span className="history-type">{item.data_origin === 'demo' ? t('Demo') : t('User report')}</span></td><td><code>{item.fingerprint_sha256.slice(0, 14)}…</code></td><td><button type="button" className="history-open-button" aria-label={`${t('Open report')} ${item.report_id.slice(0, 8)}`} onClick={() => { setResult(item); setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }}>{t("Open report")} <ArrowUpRight size={13} /></button></td></tr>)}</tbody></table></div>
             )}
           </section>
 
