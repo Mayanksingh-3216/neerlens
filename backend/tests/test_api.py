@@ -48,7 +48,7 @@ def test_analysis_returns_comparisons_fingerprint_and_retrievable_report(client)
     "readings",
     [
         {},
-        {"arsenic": 0.01},
+        {"manganese": 0.01},
         {"ph": -0.1},
         {"ph": 1_000_001},
     ],
@@ -56,6 +56,45 @@ def test_analysis_returns_comparisons_fingerprint_and_retrievable_report(client)
 def test_analysis_rejects_invalid_readings(client, readings):
     response = client.post("/api/v1/analysis", json={"readings": readings})
     assert response.status_code == 422
+
+
+
+def test_analysis_accepts_all_eight_report_parameters_and_marks_extended_values_unassessed(client):
+    response = client.post("/api/v1/analysis", json={"readings": {
+        "ph": 7.2, "tds": 420, "fluoride": 0.7, "nitrate": 18,
+        "iron": 0.24, "arsenic": 0.008, "lead": 0.003, "hardness": 180,
+    }})
+    assert response.status_code == 200
+    report = response.json()
+    assert len(report["comparisons"]) == 8
+    extended = [item for item in report["comparisons"] if item["parameter"] in {"iron", "arsenic", "lead", "hardness"}]
+    assert len(extended) == 4
+    assert all(item["status"] == "NOT_ASSESSED_NO_REFERENCE" for item in extended)
+    assert report["potability_assessment"]["is_drinkable_confirmed"] is False
+    assert report["potability_assessment"]["status"] == "NOT_CONFIRMED_SAFE"
+
+
+def test_pdf_extractor_finds_eight_parameters(monkeypatch):
+    from app.services import pdf_extractor
+
+    class FakePage:
+        def extract_text(self):
+            return "pH\\n7.2\\nTDS\\n420\\nFluoride\\n0.7\\nNitrate\\n18\\nIron\\n0.24\\nArsenic\\n0.008\\nLead\\n0.003\\nHardness\\n180"
+
+    class FakePdf:
+        pages = [FakePage()]
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(pdf_extractor.pdfplumber, "open", lambda _stream: FakePdf())
+    result = pdf_extractor.extract_pdf_text(b"%PDF-demo")
+    assert result["text_found"] is True
+    assert result["candidates"] == {
+        "ph": 7.2, "tds": 420, "fluoride": 0.7, "nitrate": 18,
+        "iron": 0.24, "arsenic": 0.008, "lead": 0.003, "hardness": 180,
+    }
 
 
 def test_pdf_upload_rejects_non_pdf_content_type(client):
