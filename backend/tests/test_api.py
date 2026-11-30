@@ -1,0 +1,85 @@
+import math
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.main import app
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_health_reports_temporary_memory_storage(client):
+    response = client.get("/api/v1/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    assert response.json()["storage"] == "memory"
+
+
+def test_analysis_returns_comparisons_fingerprint_and_retrievable_report(client):
+    response = client.post(
+        "/api/v1/analysis",
+        json={
+            "location": "Ahmedabad (sample demo)",
+            "source_type": "groundwater",
+            "user_confirmed": True,
+            "readings": {"ph": 7.2, "tds": 420, "fluoride": 0.7, "nitrate": 18},
+        },
+    )
+    assert response.status_code == 200
+    report = response.json()
+    assert len(report["comparisons"]) == 4
+    assert len(report["fingerprint_sha256"]) == 64
+    assert "not a water-safety certificate" in report["notice"]
+
+    fetched = client.get(f"/api/v1/reports/{report['report_id']}")
+    assert fetched.status_code == 200
+    assert fetched.json()["fingerprint_sha256"] == report["fingerprint_sha256"]
+
+
+@pytest.mark.parametrize(
+    "readings",
+    [
+        {},
+        {"arsenic": 0.01},
+        {"ph": -0.1},
+        {"ph": 1_000_001},
+        {"ph": math.nan},
+        {"ph": math.inf},
+        {"ph": True},
+        {"ph": "7.2"},
+    ],
+)
+def test_analysis_rejects_invalid_readings(client, readings):
+    response = client.post("/api/v1/analysis", json={"readings": readings})
+    assert response.status_code == 422
+
+
+def test_pdf_upload_rejects_non_pdf_content_type(client):
+    response = client.post(
+        "/api/v1/reports/extract",
+        files={"file": ("report.png", b"not a pdf", "image/png")},
+    )
+    assert response.status_code == 415
+
+
+def test_pdf_upload_rejects_invalid_pdf_header(client):
+    response = client.post(
+        "/api/v1/reports/extract",
+        files={"file": ("report.pdf", b"not a pdf", "application/pdf")},
+    )
+    assert response.status_code == 422
+    assert "PDF header" in response.json()["detail"]
+
+
+def test_pdf_upload_enforces_size_limit(client, monkeypatch):
+    monkeypatch.setattr(settings, "max_upload_mb", 0)
+    response = client.post(
+        "/api/v1/reports/extract",
+        files={"file": ("large.pdf", b"%PDF-1.4", "application/pdf")},
+    )
+    assert response.status_code == 413
