@@ -36,13 +36,17 @@ import { analyzeReport, extractPdf, getHealth, listReports, explainHomeCheck } f
 import { useLanguage } from './lib/i18n.jsx'
 import WaterResultVisual from './components/WaterResultVisual'
 
-const emptyReadings = { ph: '', tds: '', fluoride: '', nitrate: '' }
-const demoReadings = { ph: '7.2', tds: '420', fluoride: '0.7', nitrate: '18' }
+const emptyReadings = { ph: '', tds: '', fluoride: '', nitrate: '', iron: '', arsenic: '', lead: '', hardness: '' }
+const demoReadings = { ph: '7.2', tds: '420', fluoride: '0.7', nitrate: '18', iron: '0.24', arsenic: '0.008', lead: '0.003', hardness: '180' }
 const parameterMeta = [
   { key: 'ph', label: 'pH', unit: 'pH units', hint: '6.5–8.5 stated range' },
   { key: 'tds', label: 'TDS', unit: 'mg/L', hint: '500 mg/L acceptable reference' },
   { key: 'fluoride', label: 'Fluoride', unit: 'mg/L', hint: '1.0 mg/L acceptable reference' },
   { key: 'nitrate', label: 'Nitrate', unit: 'mg/L', hint: '45 mg/L stated limit' },
+  { key: 'iron', label: 'Iron', unit: 'mg/L', hint: 'Display only · reference review required' },
+  { key: 'arsenic', label: 'Arsenic', unit: 'mg/L', hint: 'Display only · reference review required' },
+  { key: 'lead', label: 'Lead', unit: 'mg/L', hint: 'Display only · reference review required' },
+  { key: 'hardness', label: 'Total hardness', unit: 'mg/L', hint: 'Display only · reference review required' },
 ]
 
 const navItems = [
@@ -58,6 +62,7 @@ function StatusPill({ status }) {
   const safe = ['WITHIN_STATED_RANGE', 'WITHIN_ACCEPTABLE_LIMIT', 'WITHIN_STATED_LIMIT'].includes(status)
   const moderate = status === 'ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE'
   const statusLabels = {
+    NOT_ASSESSED_NO_REFERENCE: 'Reference not configured — review required',
     WITHIN_STATED_RANGE: 'Within stated range',
     WITHIN_ACCEPTABLE_LIMIT: 'Within acceptable limit',
     WITHIN_STATED_LIMIT: 'Within stated limit',
@@ -67,7 +72,8 @@ function StatusPill({ status }) {
     OUTSIDE_STATED_RANGE: 'Outside stated range',
   }
   const label = t(statusLabels[status] || 'Not analysed')
-  return <span className={`status-pill ${safe ? 'status-good' : moderate ? 'status-warn' : 'status-alert'}`}>{label}</span>
+  const neutral = status === 'NOT_ASSESSED_NO_REFERENCE'
+  return <span className={`status-pill ${neutral ? 'status-neutral' : safe ? 'status-good' : moderate ? 'status-warn' : 'status-alert'}`}>{label}</span>
 }
 
 function Sidebar({ active, onNavigate, open, onClose }) {
@@ -165,6 +171,15 @@ function AnalysisResults({ result }) {
       <div className="section-heading result-heading">
         <div><div className="eyebrow">{t("ANALYSIS OUTPUT")}</div><h2>{t("Your report, understood.")}</h2><p>{t("Each reading is compared individually. This is not a water-safety certificate.")}</p></div>
         <span className={`origin-tag ${result.data_origin === 'demo' ? 'origin-demo' : ''}`}>{result.data_origin === 'demo' ? t('SIMULATED DEMO') : t('USER-ENTERED DATA')}</span>
+      </div>
+      <div className={`potability-banner ${result.potability_assessment?.status === 'POTENTIAL_CONCERN' ? 'potability-warning' : 'potability-unverified'}`}>
+        <div className="potability-banner-icon"><ShieldCheck size={22} /></div>
+        <div className="potability-banner-copy">
+          <div className="eyebrow">{t("DRINKING-WATER SUITABILITY SCREEN")}</div>
+          <h3>{t(result.potability_assessment?.title || "Not confirmed safe to drink")}</h3>
+          <p>{t(result.potability_assessment?.message || "This limited report cannot establish potability. Use a competent laboratory and follow official local advice.")}</p>
+          <small>{t("NeerLens does not certify water as drinkable. This screen is not a substitute for complete chemical and microbiological testing.")}</small>
+        </div>
       </div>
       <WaterResultVisual result={result} t={t} />
       <div className="result-grid">
@@ -519,7 +534,7 @@ export default function App() {
 
           <div className="metrics-grid">
             <MetricCard icon={FileCheck2} label={t('Reports analysed')} value={history.length} note={t("Recent workspace records")} tone="mint" />
-            <MetricCard icon={FlaskConical} label={t("Starter parameters")} value="04" note={t("Limited reference set")} tone="blue" />
+            <MetricCard icon={FlaskConical} label={t("Report parameters")} value="08" note={t("4 configured comparisons · 4 display-only")} tone="blue" />
             <MetricCard icon={ShieldCheck} label={t("Evidence dimensions")} value="06" note={t("Descriptive checks, not a score")} tone="purple" />
             <MetricCard icon={Database} label={t("Storage mode")} value={health?.storage === 'mongodb' ? t('Cloud DB') : health?.storage === 'memory' ? t('Local memory') : t('Checking')} note={health?.status === 'ok' ? t('API connected') : t('API connection pending')} tone="amber" />
           </div>
@@ -567,7 +582,7 @@ export default function App() {
                 {error && <div className="error-banner"><CircleAlert size={16} />{error}</div>}
                 <div className="form-actions"><button className="primary-button" type="submit" disabled={loading || extracting}>{loading ? <LoaderCircle size={17} className="spin" /> : <Sparkles size={17} />} {loading ? t('Analysing evidence…') : t('Analyse report')} <ArrowRight size={16} /></button><button className="text-button" type="button" onClick={loadDemo}><RefreshCw size={14} /> {t("Load demo data")}</button></div>
               </form>
-              <div className="starter-note"><Info size={15} /><span>{t("Starter reference set only: 4 parameters. Values and standard amendments must be verified before public use.")}</span></div>
+              <div className="starter-note"><Info size={15} /><span>{t("Eight report parameters can be displayed. Only pH, TDS, fluoride and nitrate currently have configured comparison rules; the other four are shown for review only.")}</span></div>
             </section>
 
             <aside className="right-column">
