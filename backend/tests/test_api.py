@@ -297,6 +297,20 @@ def test_recent_reports_endpoint_returns_newly_created_report(client):
     assert any(item["report_id"] == report_id for item in response.json()["reports"])
 
 
+
+
+def test_report_can_be_deleted_from_memory_history(client):
+    created = client.post("/api/v1/analysis", json={"readings": {"ph": 7.2}})
+    assert created.status_code == 200
+    report_id = created.json()["report_id"]
+
+    deleted = client.delete(f"/api/v1/reports/{report_id}")
+    assert deleted.status_code == 200
+    assert deleted.json() == {"deleted": True, "report_id": report_id}
+    assert client.get(f"/api/v1/reports/{report_id}").status_code == 404
+    assert client.delete(f"/api/v1/reports/{report_id}").status_code == 404
+
+
 def test_recent_reports_endpoint_validates_limit(client):
     assert client.get("/api/v1/reports?limit=0").status_code == 422
     assert client.get("/api/v1/reports?limit=51").status_code == 422
