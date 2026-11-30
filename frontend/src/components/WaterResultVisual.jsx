@@ -19,7 +19,7 @@ export default function WaterResultVisual({ result, t }) {
   const attention = comparisons.filter((item) => !SAFE.has(item.status) && !unassessed.has(item.status))
   const urgent = comparisons.some((item) => ['ABOVE_DISPLAYED_PERMISSIBLE_LIMIT', 'ABOVE_STATED_LIMIT', 'OUTSIDE_STATED_RANGE'].includes(item.status))
   const accent = urgent ? '#f0a08b' : attention.length ? '#f2c477' : '#63dbc3'
-  const title = attention.length ? t('Review the flagged parameters') : t('Parameter review snapshot')
+  const title = attention.length ? t('Review the flagged parameters') : unassessed.length ? t('Some parameters require reference review') : t('Parameter review snapshot')
   const reportLabel = result?.data_origin === 'demo' ? t('Simulated demo') : t('User-entered report')
 
   function downloadVisual() {
@@ -65,7 +65,7 @@ export default function WaterResultVisual({ result, t }) {
             </linearGradient>
             <radialGradient id="nl-glow"><stop offset="0%" stopColor="#ffffff" stopOpacity=".24"/><stop offset="100%" stopColor="#ffffff" stopOpacity="0"/></radialGradient>
           </defs>
-          <rect width="1080" height="390" rx="24" fill="url(#nl-visual-bg)" />
+          <rect width="1080" height="520" rx="24" fill="url(#nl-visual-bg)" />
           <circle cx="110" cy="10" r="230" fill="url(#nl-glow)" />
           <circle cx="1035" cy="390" r="260" fill="url(#nl-glow)" />
           <path d="M0 294 C140 245 205 326 340 285 S560 260 690 302 S915 330 1080 262 L1080 390 L0 390 Z" fill="#ffffff" opacity=".055" />
@@ -77,7 +77,7 @@ export default function WaterResultVisual({ result, t }) {
           <circle cx="88" cy="108" r="7" fill="#d6fff5" opacity=".8" /><circle cx="320" cy="113" r="5" fill="#d6fff5" opacity=".65" /><circle cx="332" cy="292" r="9" fill="#d6fff5" opacity=".45" />
           <text x="390" y="65" fill="#b9e9df" fontFamily="Arial, sans-serif" fontSize="15" letterSpacing="3">NEERLENS · WATER EVIDENCE</text>
           <text x="390" y="111" fill="#ffffff" fontFamily="Arial, sans-serif" fontSize="29" fontWeight="700">{title}</text>
-          <text x="390" y="141" fill="#d0e9e4" fontFamily="Arial, sans-serif" fontSize="15">{attention.length ? `${attention.length} ${t('parameter(s) need attention in this limited comparison.')}` : t('No threshold flags in the parameters displayed.')}</text>
+          <text x="390" y="141" fill="#d0e9e4" fontFamily="Arial, sans-serif" fontSize="15">{attention.length ? `${attention.length} ${t('parameter(s) need attention in this limited comparison.')}` : unassessed.length ? `${unassessed.length} ${t('parameter(s) need a reference review.')}` : t('No threshold flags in the parameters displayed.')}</text>
           <rect x="390" y="165" width="630" height="1" fill="#ffffff" opacity=".2" />
           {comparisons.map((item, index) => {
             const x = tileX[index % 4]
