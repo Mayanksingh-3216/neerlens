@@ -622,6 +622,7 @@ export default function App() {
   const [extracting, setExtracting] = useState(false)
   const [error, setError] = useState('')
   const [uploadMessage, setUploadMessage] = useState('')
+  const [extractionData, setExtractionData] = useState(null)
   const [fileName, setFileName] = useState('')
   const fileInput = useRef(null)
 
@@ -659,6 +660,7 @@ export default function App() {
     setConfirmed(true)
     setOrigin('demo')
     setFileName('')
+    setExtractionData(null)
     setUploadMessage(t('Simulated readings loaded. No document is attached; this is not a real laboratory report or government sample.'))
     setError('')
     setResult(null)
@@ -673,10 +675,12 @@ export default function App() {
     setExtracting(true)
     setError('')
     setUploadMessage(t('Reading PDF text…'))
+    setExtractionData(null)
     setFileName(file.name)
     setResult(null)
     try {
       const data = await extractPdf(file)
+      setExtractionData(data)
       if (data.candidates) {
         // A newly uploaded report replaces prior extracted/manual readings so values
         // from an older report cannot silently carry into this analysis.
@@ -708,7 +712,7 @@ export default function App() {
     }
     setLoading(true)
     try {
-      const data = await analyzeReport({ ...metadata, readings: numericReadings, user_confirmed: confirmed, data_origin: origin })
+      const data = await analyzeReport({ ...metadata, readings: numericReadings, user_confirmed: confirmed, data_origin: origin, extraction: extractionData })
       setResult(data)
       setHistory((items) => [data, ...items].slice(0, 5))
       setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
@@ -754,9 +758,70 @@ export default function App() {
                 <div className="upload-title">{t("Drop your lab report here")}</div>
                 <div className="upload-description">{t("PDF document · up to 8 MB · text-based PDFs in this starter")}</div>
                 <button type="button" className="upload-button" onClick={() => fileInput.current?.click()} disabled={extracting}>{extracting ? <LoaderCircle className="spin" size={16} /> : <ArrowDownToLine size={16} />} {extracting ? t('Reading document…') : t('Choose PDF')}</button>
-                {fileName && <div className="file-chip"><FileText size={14} /><span>{fileName}</span><button aria-label={t("Clear selected file")} onClick={() => { setFileName(''); setUploadMessage('') }}><X size={13} /></button></div>}
+                {fileName && <div className="file-chip"><FileText size={14} /><span>{fileName}</span><button aria-label={t("Clear selected file")} onClick={() => { setFileName(''); setUploadMessage(''); setExtractionData(null) }}><X size={13} /></button></div>}
                 {uploadMessage && <div className="upload-feedback"><Info size={14} />{uploadMessage}</div>}
               </div>
+
+              {extractionData && (
+                <section className="upload-extraction-review">
+                  <div className="upload-extraction-heading">
+                    <div>
+                      <div className="eyebrow">{t("DOCUMENT INTELLIGENCE")}</div>
+                      <strong>{t("Detected report values")}</strong>
+                      <span>{extractionData.page_count || 0} {t("pages")} · {extractionData.extracted_characters || 0} {t("characters extracted")}</span>
+                    </div>
+                    <span className="history-count">{(extractionData.parameter_records || []).length} {t("DETECTED")}</span>
+                  </div>
+                  {(extractionData.warnings || []).length > 0 && (
+                    <div className="upload-extraction-warnings">
+                      <strong><Info size={14} /> {t("Manual review required")}</strong>
+                      <ul>{extractionData.warnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
+                    </div>
+                  )}
+                  {(extractionData.parameter_records || []).length > 0 && (
+                    <div className="extraction-table-wrap">
+                      <table className="extraction-table">
+                        <thead><tr><th>{t("Parameter")}</th><th>{t("Detected value")}</th><th>{t("Unit")}</th><th>{t("PDF page")}</th></tr></thead>
+                        <tbody>
+                          {extractionData.parameter_records.map((record) => (
+                            <tr key={record.parameter}>
+                              <td>{t(record.parameter)}</td>
+                              <td>
+                                {record.conflicting_values ? (
+                                  <select
+                                    defaultValue=""
+                                    aria-label={`${t("Choose verified value for")} ${record.parameter}`}
+                                    onChange={(event) => {
+                                      if (event.target.value !== '') updateReading(record.parameter, event.target.value)
+                                    }}
+                                  >
+                                    <option value="">{t("Choose a value from the report…")}</option>
+                                    {(record.occurrences || []).map((occurrence, index) => (
+                                      <option key={`${record.parameter}-${index}`} value={String(occurrence.value)}>
+                                        {occurrence.value} {occurrence.unit_detected || ''} · {t("Page")} {occurrence.page_number}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : record.value !== null && record.value !== undefined ? (
+                                  <strong>{record.value}</strong>
+                                ) : '—'}
+                              </td>
+                              <td>{record.unit_detected || t("Unit missing")}</td>
+                              <td>{(record.page_numbers || [record.page_number]).filter(Boolean).join(', ') || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {extractionData.text_preview && (
+                    <details className="extraction-text-details">
+                      <summary>{t("Preview extracted document text")}</summary>
+                      <pre>{extractionData.text_preview}</pre>
+                    </details>
+                  )}
+                </section>
+              )}
 
               <div className="or-divider"><span>{t("OR ENTER READINGS MANUALLY")}</span></div>
               <form onSubmit={runAnalysis}>
