@@ -60,3 +60,19 @@ def get_report(report_id: str) -> dict[str, Any] | None:
         result = _collection.find_one({"report_id": report_id}, {"_id": False})
         return result
     return _memory_reports.get(report_id)
+
+
+def list_reports(limit: int = 10) -> list[dict[str, Any]]:
+    """Return the newest saved report records without exposing MongoDB internals."""
+    safe_limit = max(1, min(int(limit), 50))
+    if _collection is not None:
+        return list(
+            _collection.find({}, {"_id": False})
+            .sort("created_at", -1)
+            .limit(safe_limit)
+        )
+    return sorted(
+        _memory_reports.values(),
+        key=lambda document: document.get("created_at", ""),
+        reverse=True,
+    )[:safe_limit]
