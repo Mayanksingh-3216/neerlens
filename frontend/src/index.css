@@ -471,3 +471,6 @@ html[lang="gu"] body { font-family: 'Noto Sans Gujarati', 'DM Sans', sans-serif;
   html[dir="rtl"] .sidebar.sidebar-open { transform: translateX(0); }
   html[dir="rtl"] .main-area { margin-right: 0; }
 }
+
+.history-open-button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 1px solid #d7eae3; border-radius: 7px; color: #247e71; background: #f7fcf9; font-size: 8px; font-weight: 700; white-space: nowrap; }
+.history-open-button:hover { border-color: #8bcdbd; color: #087d70; background: #edf8f2; }
