@@ -32,8 +32,10 @@ UNIT_PATTERN = re.compile(
 
 
 def _extract_unit(text: str, end: int) -> str | None:
-    # Only inspect the immediate suffix; avoid borrowing the next table row's unit.
-    match = UNIT_PATTERN.search(text[end:end + 24])
+    # Restrict unit lookup to the same extracted line so the next table row's
+    # unit cannot accidentally be assigned to this parameter.
+    same_line_tail = text[end:].splitlines()[0][:32]
+    match = UNIT_PATTERN.search(same_line_tail)
     return re.sub(r"\s+", "", match.group(1)) if match else None
 
 
