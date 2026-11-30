@@ -39,9 +39,16 @@ def test_nitrate_above_limit():
     assert result["status"] == "ABOVE_STATED_LIMIT"
 
 
-def test_unsupported_parameter_is_rejected():
+@pytest.mark.parametrize("parameter", ["iron", "arsenic", "lead", "hardness"])
+def test_extended_parameters_are_displayed_without_unverified_reference(parameter):
+    result = compare_parameter(parameter, 0.01)
+    assert result["status"] == "NOT_ASSESSED_NO_REFERENCE"
+    assert result["reference"] == "No validated comparison rule configured"
+
+
+def test_unknown_parameter_is_rejected():
     with pytest.raises(ValueError, match="Unsupported parameter"):
-        compare_parameter("arsenic", 0.01)
+        compare_parameter("manganese", 0.01)
 
 
 def test_negative_parameter_is_rejected():
