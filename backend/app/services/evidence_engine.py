@@ -16,7 +16,14 @@ def assess_evidence(payload: dict[str, Any], readings: dict[str, float]) -> dict
         for key, label in fields
     ]
     checks.append({"key": "user_confirmed", "label": "Readings reviewed by user", "status": "CONFIRMED" if payload.get("user_confirmed") else "NOT_CONFIRMED"})
-    checks.append({"key": "parameter_coverage", "label": "Core parameters entered", "status": "PARTIAL" if len(readings) < 4 else "4_OF_4_ENTERED", "detail": f"{len(readings)} of 4 starter parameters entered"})
+    core_parameters = {"ph", "tds", "fluoride", "nitrate"}
+    core_count = len(core_parameters.intersection(readings))
+    additional_count = len({"iron", "arsenic", "lead", "hardness"}.intersection(readings))
+    checks.append({
+        "key": "parameter_coverage", "label": "Parameter coverage",
+        "status": "PARTIAL" if core_count < 4 else "CORE_4_OF_4_ENTERED",
+        "detail": f"{core_count}/4 core parameters entered; {additional_count}/4 additional parameters entered",
+    })
 
     caveats: list[str] = []
     if not payload.get("sample_date"):
@@ -32,8 +39,11 @@ def assess_evidence(payload: dict[str, Any], readings: dict[str, float]) -> dict
     source_type = (payload.get("source_type") or "").strip().lower()
     if source_type in {"groundwater", "borewell", "well"}:
         caveats.append("A groundwater sample does not establish the quality of water at a household tap or after storage/plumbing.")
-    if len(readings) < 4:
-        caveats.append("Only a subset of the four starter parameters was entered; this is not a complete drinking-water assessment.")
+    if core_count < 4:
+        caveats.append("One or more core starter parameters are missing; this is not a complete drinking-water assessment.")
+    if additional_count < 4:
+        caveats.append("One or more additional report parameters are missing or were not extracted.")
+    caveats.append("The current comparison set does not include microbiological testing; this report cannot confirm drinking-water safety.")
 
     return {
         "checks": checks,
