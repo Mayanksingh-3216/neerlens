@@ -173,6 +173,66 @@ def test_pdf_extractor_retains_repeated_values_as_conflicts(monkeypatch):
     assert any("different values" in warning for warning in result["warnings"])
 
 
+def test_pdf_extractor_reads_explicitly_labelled_document_metadata(monkeypatch):
+    from app.services import pdf_extractor
+
+    class FakePage:
+        def extract_text(self):
+            return (
+                "Report ID NL-TEST-001\n"
+                "Sample ID AHM-01\n"
+                "Sample location Ahmedabad, Gujarat\n"
+                "Sample source Groundwater / borewell\n"
+                "Collection date 28 November 2026\n"
+                "Analysis date 29 November 2026\n"
+                "Laboratory NeerLens Demo Lab\n"
+                "pH 7.2 pH\n"
+            )
+
+    class FakePdf:
+        pages = [FakePage()]
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(pdf_extractor.pdfplumber, "open", lambda _stream: FakePdf())
+    result = pdf_extractor.extract_pdf_text(b"%PDF-demo")
+    assert result["document_metadata"] == {
+        "report_id": "NL-TEST-001",
+        "sample_id": "AHM-01",
+        "location": "Ahmedabad, Gujarat",
+        "source_type": "Groundwater / borewell",
+        "sample_date": "28 November 2026",
+        "report_date": "29 November 2026",
+        "laboratory": "NeerLens Demo Lab",
+    }
+    assert result["candidates"]["ph"] == 7.2
+    assert result["parameter_records"][0]["unit_detected"] == "pH"
+
+
+def test_pdf_extractor_does_not_convert_microgram_values_to_mg_l(monkeypatch):
+    from app.services import pdf_extractor
+
+    class FakePage:
+        def extract_text(self):
+            return "Arsenic 8 ug/L"
+
+    class FakePdf:
+        pages = [FakePage()]
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(pdf_extractor.pdfplumber, "open", lambda _stream: FakePdf())
+    result = pdf_extractor.extract_pdf_text(b"%PDF-demo")
+    assert "arsenic" not in result["candidates"]
+    arsenic = next(item for item in result["parameter_records"] if item["parameter"] == "arsenic")
+    assert arsenic["unit_compatible"] is False
+    assert arsenic["review_status"] == "UNIT_REVIEW_REQUIRED"
+
+
 def test_pdf_extractor_enforces_configured_page_limit(monkeypatch):
     from app.services import pdf_extractor
 
