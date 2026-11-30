@@ -792,3 +792,122 @@ const reportUiFollowupTranslations = {
 for (const [language, translations] of Object.entries(reportUiFollowupTranslations)) {
   Object.assign((D[language] ??= {}), translations)
 }
+
+
+const reportHistoryTranslations = {
+  "en": {
+    "Search report ID, location or source": "Search report ID, location or source",
+    "Clear search": "Clear search",
+    "No reports match this search": "No reports match this search",
+    "Try another report ID, location or water source.": "Try another report ID, location or water source.",
+    "Delete report": "Delete report",
+    "Delete": "Delete",
+    "REPORT HISTORY": "REPORT HISTORY",
+    "Delete saved report?": "Delete saved report?",
+    "Are you sure you want to delete this saved report? This action cannot be undone.": "Are you sure you want to delete this saved report? This action cannot be undone.",
+    "Cancel": "Cancel",
+    "Deleting…": "Deleting…",
+    "Could not delete this report.": "Could not delete this report."
+  },
+  "hi": {
+    "Search report ID, location or source": "रिपोर्ट ID, स्थान या स्रोत खोजें",
+    "Clear search": "खोज साफ करें",
+    "No reports match this search": "इस खोज से कोई रिपोर्ट नहीं मिली",
+    "Try another report ID, location or water source.": "दूसरी रिपोर्ट ID, स्थान या जल स्रोत से खोजें।",
+    "Delete report": "रिपोर्ट हटाएं",
+    "Delete": "हटाएं",
+    "REPORT HISTORY": "रिपोर्ट इतिहास",
+    "Delete saved report?": "सहेजी गई रिपोर्ट हटाएं?",
+    "Are you sure you want to delete this saved report? This action cannot be undone.": "क्या आप यह सहेजी गई रिपोर्ट हटाना चाहते हैं? यह कार्रवाई वापस नहीं की जा सकती।",
+    "Cancel": "रद्द करें",
+    "Deleting…": "हटाया जा रहा है…",
+    "Could not delete this report.": "यह रिपोर्ट हटाई नहीं जा सकी।"
+  },
+  "gu": {
+    "Search report ID, location or source": "રિપોર્ટ ID, સ્થળ અથવા સ્ત્રોત શોધો",
+    "Clear search": "શોધ સાફ કરો",
+    "No reports match this search": "આ શોધ સાથે કોઈ રિપોર્ટ મળ્યો નથી",
+    "Try another report ID, location or water source.": "બીજી રિપોર્ટ ID, સ્થળ અથવા જળ સ્ત્રોતથી શોધો.",
+    "Delete report": "રિપોર્ટ કાઢી નાખો",
+    "Delete": "કાઢી નાખો",
+    "REPORT HISTORY": "રિપોર્ટ ઇતિહાસ",
+    "Delete saved report?": "સાચવેલો રિપોર્ટ કાઢી નાખવો?",
+    "Are you sure you want to delete this saved report? This action cannot be undone.": "શું તમે આ સાચવેલો રિપોર્ટ કાઢી નાખવા માંગો છો? આ ક્રિયા પાછી ફેરવી શકાશે નહીં.",
+    "Cancel": "રદ કરો",
+    "Deleting…": "કાઢી રહ્યા છીએ…",
+    "Could not delete this report.": "આ રિપોર્ટ કાઢી શકાયો નથી."
+  },
+  "es": {
+    "Search report ID, location or source": "Buscar ID, ubicación o fuente del informe",
+    "Clear search": "Borrar búsqueda",
+    "No reports match this search": "Ningún informe coincide con esta búsqueda",
+    "Try another report ID, location or water source.": "Prueba con otro ID, ubicación o fuente de agua.",
+    "Delete report": "Eliminar informe",
+    "Delete": "Eliminar",
+    "REPORT HISTORY": "HISTORIAL DE INFORMES",
+    "Delete saved report?": "¿Eliminar el informe guardado?",
+    "Are you sure you want to delete this saved report? This action cannot be undone.": "¿Seguro que quieres eliminar este informe guardado? Esta acción no se puede deshacer.",
+    "Cancel": "Cancelar",
+    "Deleting…": "Eliminando…",
+    "Could not delete this report.": "No se pudo eliminar este informe."
+  },
+  "fr": {
+    "Search report ID, location or source": "Rechercher un ID, un lieu ou une source",
+    "Clear search": "Effacer la recherche",
+    "No reports match this search": "Aucun rapport ne correspond à cette recherche",
+    "Try another report ID, location or water source.": "Essayez un autre ID, lieu ou type de source d’eau.",
+    "Delete report": "Supprimer le rapport",
+    "Delete": "Supprimer",
+    "REPORT HISTORY": "HISTORIQUE DES RAPPORTS",
+    "Delete saved report?": "Supprimer le rapport enregistré ?",
+    "Are you sure you want to delete this saved report? This action cannot be undone.": "Voulez-vous vraiment supprimer ce rapport enregistré ? Cette action est irréversible.",
+    "Cancel": "Annuler",
+    "Deleting…": "Suppression…",
+    "Could not delete this report.": "Impossible de supprimer ce rapport."
+  },
+  "ar": {
+    "Search report ID, location or source": "ابحث عن معرّف التقرير أو الموقع أو المصدر",
+    "Clear search": "مسح البحث",
+    "No reports match this search": "لا توجد تقارير تطابق هذا البحث",
+    "Try another report ID, location or water source.": "جرّب معرّف تقرير أو موقعًا أو مصدر مياه آخر.",
+    "Delete report": "حذف التقرير",
+    "Delete": "حذف",
+    "REPORT HISTORY": "سجل التقارير",
+    "Delete saved report?": "هل تريد حذف التقرير المحفوظ؟",
+    "Are you sure you want to delete this saved report? This action cannot be undone.": "هل أنت متأكد من حذف هذا التقرير المحفوظ؟ لا يمكن التراجع عن هذا الإجراء.",
+    "Cancel": "إلغاء",
+    "Deleting…": "جارٍ الحذف…",
+    "Could not delete this report.": "تعذر حذف هذا التقرير."
+  },
+  "zh": {
+    "Search report ID, location or source": "搜索报告编号、地点或水源",
+    "Clear search": "清除搜索",
+    "No reports match this search": "没有符合搜索条件的报告",
+    "Try another report ID, location or water source.": "请尝试其他报告编号、地点或水源。",
+    "Delete report": "删除报告",
+    "Delete": "删除",
+    "REPORT HISTORY": "报告历史",
+    "Delete saved report?": "删除已保存的报告？",
+    "Are you sure you want to delete this saved report? This action cannot be undone.": "确定要删除此已保存的报告吗？此操作无法撤销。",
+    "Cancel": "取消",
+    "Deleting…": "正在删除…",
+    "Could not delete this report.": "无法删除此报告。"
+  },
+  "ms": {
+    "Search report ID, location or source": "Cari ID laporan, lokasi atau sumber",
+    "Clear search": "Kosongkan carian",
+    "No reports match this search": "Tiada laporan sepadan dengan carian ini",
+    "Try another report ID, location or water source.": "Cuba ID laporan, lokasi atau sumber air yang lain.",
+    "Delete report": "Padam laporan",
+    "Delete": "Padam",
+    "REPORT HISTORY": "SEJARAH LAPORAN",
+    "Delete saved report?": "Padam laporan yang disimpan?",
+    "Are you sure you want to delete this saved report? This action cannot be undone.": "Adakah anda pasti mahu memadam laporan yang disimpan ini? Tindakan ini tidak boleh dibatalkan.",
+    "Cancel": "Batal",
+    "Deleting…": "Sedang memadam…",
+    "Could not delete this report.": "Laporan ini tidak dapat dipadam."
+  }
+}
+for (const [language, translations] of Object.entries(reportHistoryTranslations)) {
+  Object.assign((D[language] ??= {}), translations)
+}
