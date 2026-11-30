@@ -29,7 +29,8 @@ def assess_evidence(payload: dict[str, Any], readings: dict[str, float]) -> dict
         caveats.append("Laboratory/testing-provider details were not supplied.")
     if not payload.get("user_confirmed"):
         caveats.append("Readings have not been confirmed by the user; review values and units before relying on this comparison.")
-    if payload.get("source_type", "").lower() in {"groundwater", "borewell", "well"}:
+    source_type = (payload.get("source_type") or "").strip().lower()
+    if source_type in {"groundwater", "borewell", "well"}:
         caveats.append("A groundwater sample does not establish the quality of water at a household tap or after storage/plumbing.")
     if len(readings) < 4:
         caveats.append("Only a subset of the four starter parameters was entered; this is not a complete drinking-water assessment.")
