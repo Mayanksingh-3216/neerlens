@@ -54,7 +54,24 @@ def compare_parameter(parameter: str, value: float) -> dict[str, Any]:
     key = parameter.lower().strip()
     reference = REFERENCE_SET.get(key)
     if reference is None:
-        raise ValueError(f"Unsupported parameter: {parameter}")
+        unassessed = {"iron": ("Iron", "mg/L"), "arsenic": ("Arsenic", "mg/L"),
+                      "lead": ("Lead", "mg/L"), "hardness": ("Total hardness", "mg/L")}
+        if key not in unassessed:
+            raise ValueError(f"Unsupported parameter: {parameter}")
+        label, unit = unassessed[key]
+        if value < 0:
+            raise ValueError(f"{label} cannot be negative")
+        return {
+            "parameter": key, "label": label, "value": value, "unit": unit,
+            "status": "NOT_ASSESSED_NO_REFERENCE",
+            "reference": "No validated comparison rule configured",
+            "message": (
+                "This reading is displayed from the report, but NeerLens does not yet "
+                "apply a validated reference rule to it. Verify the unit, method and "
+                "applicable current standard with a competent laboratory."
+            ),
+            "explanation": "Displayed for review only; no pass/fail conclusion is generated.",
+        }
     if value < 0:
         raise ValueError(f"{reference['label']} cannot be negative")
 
@@ -98,4 +115,8 @@ def compare_parameter(parameter: str, value: float) -> dict[str, Any]:
 
 
 def get_reference_set() -> dict[str, Any]:
-    return {"standard": STANDARD_LABEL, "parameters": REFERENCE_SET, "disclaimer": "Limited development reference set. Not a complete standard implementation or water-safety certification."}
+    return {
+        "standard": STANDARD_LABEL, "parameters": REFERENCE_SET,
+        "display_only_parameters": ["iron", "arsenic", "lead", "hardness"],
+        "disclaimer": "Limited development reference set. Display-only parameters are not assessed. Not a complete standard implementation or water-safety certification.",
+    }
