@@ -21,6 +21,11 @@ export async function getHealth() {
   return parseResponse(response)
 }
 
+export async function listReports(limit = 10) {
+  const response = await fetch(`${API_BASE}/api/v1/reports?limit=${encodeURIComponent(limit)}`)
+  return parseResponse(response)
+}
+
 export async function analyzeReport(payload) {
   const response = await fetch(`${API_BASE}/api/v1/analysis`, {
     method: 'POST',
