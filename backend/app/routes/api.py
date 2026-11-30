@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import uuid
 from datetime import datetime, timezone
 from typing import Literal
@@ -29,20 +30,28 @@ class AnalysisRequest(BaseModel):
     data_origin: Literal["user", "demo"] = "user"
     readings: dict[str, float]
 
-    @field_validator("readings")
+    @field_validator("readings", mode="before")
     @classmethod
-    def validate_readings(cls, values: dict[str, float]) -> dict[str, float]:
-        if not values:
+    def validate_readings(cls, values: object) -> dict[str, float]:
+        if not isinstance(values, dict) or not values:
             raise ValueError("Enter at least one parameter reading.")
+
         allowed = {"ph", "tds", "fluoride", "nitrate"}
         unknown = set(values) - allowed
         if unknown:
             raise ValueError(f"Unsupported parameter(s): {', '.join(sorted(unknown))}")
-        for key, value in values.items():
-            if not isinstance(value, (float, int)) or value < 0 or value > 1_000_000:
-                raise ValueError(f"Invalid reading for {key}.")
-        return values
 
+        for key, raw_value in values.items():
+            # JSON booleans are Python ints, so reject them before Pydantic coerces
+            # them into numeric readings.
+            if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+                raise ValueError(f"Invalid reading for {key}: enter a numeric value.")
+            value = float(raw_value)
+            if not math.isfinite(value) or value < 0 or value > 1_000_000:
+                raise ValueError(
+                    f"Invalid reading for {key}: value must be finite and between 0 and 1,000,000."
+                )
+        return values
 
 
 class HomeCheckExplanationRequest(BaseModel):
@@ -112,7 +121,6 @@ def analyze(payload: AnalysisRequest) -> dict:
     return record
 
 
-
 @router.post("/ai/home-check-explanation")
 def explain_home_check(payload: HomeCheckExplanationRequest) -> dict:
     """Optional Gemini explanation. The rules-based result is produced locally and is never changed by AI."""
@@ -170,9 +178,15 @@ def read_report(report_id: str) -> dict:
 async def extract_report(file: UploadFile = File(...)) -> dict:
     if file.content_type not in {"application/pdf", "application/octet-stream"}:
         raise HTTPException(status_code=415, detail="Upload a PDF file.")
-    contents = await file.read()
-    if len(contents) > settings.max_upload_mb * 1024 * 1024:
+
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    # Read at most one byte above the limit instead of loading an unlimited upload.
+    contents = await file.read(max_bytes + 1)
+    if len(contents) > max_bytes:
         raise HTTPException(status_code=413, detail=f"File exceeds the {settings.max_upload_mb} MB limit.")
+    if not contents.startswith(b"%PDF-"):
+        raise HTTPException(status_code=422, detail="The uploaded file does not have a valid PDF header.")
+
     try:
         return extract_pdf_text(contents)
     except ValueError as exc:
