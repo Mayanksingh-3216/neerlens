@@ -36,7 +36,7 @@ class AnalysisRequest(BaseModel):
         if not isinstance(values, dict) or not values:
             raise ValueError("Enter at least one parameter reading.")
 
-        allowed = {"ph", "tds", "fluoride", "nitrate"}
+        allowed = {"ph", "tds", "fluoride", "nitrate", "iron", "arsenic", "lead", "hardness"}
         unknown = set(values) - allowed
         if unknown:
             raise ValueError(f"Unsupported parameter(s): {', '.join(sorted(unknown))}")
@@ -98,6 +98,31 @@ def analyze(payload: AnalysisRequest) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     evidence = assess_evidence(payload.model_dump(), payload.readings)
+    flagged_statuses = {
+        "ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE", "ABOVE_DISPLAYED_PERMISSIBLE_LIMIT",
+        "ABOVE_STATED_LIMIT", "OUTSIDE_STATED_RANGE",
+    }
+    has_flagged_value = any(item["status"] in flagged_statuses for item in comparisons)
+    potability_assessment = {
+        "status": "POTENTIAL_CONCERN" if has_flagged_value else "NOT_CONFIRMED_SAFE",
+        "title": (
+            "Potential concern detected — do not assume this water is safe"
+            if has_flagged_value else "Not confirmed safe to drink"
+        ),
+        "message": (
+            "At least one parameter with a configured reference rule needs attention. "
+            "Use a verified alternative source for drinking and cooking while the result is "
+            "reviewed with a competent laboratory or local authority."
+            if has_flagged_value else
+            "No flagged result was found among parameters with configured comparison rules. "
+            "This is not proof of potability: some displayed parameters are not compared, "
+            "microbiological tests are not included, and the full applicable standard has "
+            "not been assessed."
+        ),
+        "is_drinkable_confirmed": False,
+        "configured_comparisons": sum(item["status"] != "NOT_ASSESSED_NO_REFERENCE" for item in comparisons),
+        "total_parameters": len(comparisons),
+    }
     report_id = str(uuid.uuid4())
     record = {
         "report_id": report_id,
@@ -113,6 +138,7 @@ def analyze(payload: AnalysisRequest) -> dict:
         },
         "standard": STANDARD_LABEL,
         "comparisons": comparisons,
+        "potability_assessment": potability_assessment,
         "evidence": evidence,
         "notice": "This limited comparison is not a water-safety certificate. It does not replace complete laboratory testing or official advice.",
     }
