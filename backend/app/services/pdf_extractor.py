@@ -18,12 +18,12 @@ PARAMETER_PATTERNS = {
 }
 EXPECTED_UNITS = {
     "ph": {"ph", "ph units"},
-    "tds": {"mg/l", "mg l-1", "ppm"},
+    "tds": {"mg/l", "mg l-1"},
     "fluoride": {"mg/l", "mg l-1"},
     "nitrate": {"mg/l", "mg l-1"},
     "iron": {"mg/l", "mg l-1"},
-    "arsenic": {"mg/l", "mg l-1", "µg/l", "μg/l", "ug/l"},
-    "lead": {"mg/l", "mg l-1", "µg/l", "μg/l", "ug/l"},
+    "arsenic": {"mg/l", "mg l-1"},
+    "lead": {"mg/l", "mg l-1"},
     "hardness": {"mg/l", "mg l-1"},
 }
 UNIT_PATTERN = re.compile(
