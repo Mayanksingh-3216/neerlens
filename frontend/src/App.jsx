@@ -116,13 +116,14 @@ function Sidebar({ active, onNavigate, open, onClose }) {
   )
 }
 
-function Header({ onMenu }) {
+function Header({ onMenu, activeNav }) {
   const { t, lang, setLang, languages } = useLanguage()
+  const currentPage = navItems.find((item) => item.id === activeNav)?.label || 'Overview'
   return (
     <header className="topbar">
       <div className="topbar-left">
         <button className="icon-button mobile-menu" onClick={onMenu} aria-label={t("Open menu")}><Menu size={20} /></button>
-        <div className="breadcrumb">{t("Workspace")} <span>/</span> <strong>{t("Overview")}</strong></div>
+        <div className="breadcrumb">{t("Workspace")} <span>/</span> <strong>{t(currentPage)}</strong></div>
       </div>
       <div className="topbar-actions">
         <div className="environment-tag"><span /> {t("LIVE PREVIEW")}</div>
@@ -504,7 +505,7 @@ export default function App() {
     <div className="app-shell">
       <Sidebar active={activeNav} onNavigate={navigate} open={menuOpen} onClose={() => setMenuOpen(false)} />
       <main className="main-area">
-        <Header onMenu={() => setMenuOpen(true)} />
+        <Header onMenu={() => setMenuOpen(true)} activeNav={activeNav} />
         <div className="page-content" id="overview">
           <div className="welcome-row">
             <div>
@@ -555,7 +556,7 @@ export default function App() {
                   {parameterMeta.map((parameter) => (
                     <label className="reading-field" key={parameter.key}>
                       <span className="reading-name">{parameter.label}<small>{t(parameter.unit)}</small></span>
-                      <input type="number" min="0" step="any" value={readings[parameter.key]} onChange={(event) => updateReading(parameter.key, event.target.value)} placeholder="—" />
+                      <input type="number" min="0" max="1000000" step="any" value={readings[parameter.key]} onChange={(event) => updateReading(parameter.key, event.target.value)} placeholder="—" />
                       <span className="reading-hint">{t(parameter.hint)}</span>
                     </label>
                   ))}
