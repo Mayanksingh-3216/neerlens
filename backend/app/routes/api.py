@@ -6,7 +6,7 @@ import logging
 import math
 import uuid
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
@@ -16,6 +16,7 @@ from app.database.store import get_report, list_reports, save_report, storage_mo
 from app.services.bis_engine import STANDARD_LABEL, compare_parameter, get_reference_set
 from app.services.evidence_engine import assess_evidence
 from app.services.pdf_extractor import extract_pdf_text
+from app.services.water_use_engine import assess_water_uses
 
 router = APIRouter(prefix="/api/v1")
 
@@ -29,6 +30,7 @@ class AnalysisRequest(BaseModel):
     user_confirmed: bool = False
     data_origin: Literal["user", "demo"] = "user"
     readings: dict[str, float]
+    extraction: dict[str, Any] | None = None
 
     @field_validator("readings", mode="before")
     @classmethod
@@ -102,26 +104,19 @@ def analyze(payload: AnalysisRequest) -> dict:
         "ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE", "ABOVE_DISPLAYED_PERMISSIBLE_LIMIT",
         "ABOVE_STATED_LIMIT", "OUTSIDE_STATED_RANGE",
     }
-    has_flagged_value = any(item["status"] in flagged_statuses for item in comparisons)
+    water_use_assessment = assess_water_uses(comparisons)
     potability_assessment = {
-        "status": "POTENTIAL_CONCERN" if has_flagged_value else "NOT_CONFIRMED_SAFE",
-        "title": (
-            "Potential concern detected — do not assume this water is safe"
-            if has_flagged_value else "Not confirmed safe to drink"
-        ),
-        "message": (
-            "At least one parameter with a configured reference rule needs attention. "
-            "Use a verified alternative source for drinking and cooking while the result is "
-            "reviewed with a competent laboratory or local authority."
-            if has_flagged_value else
-            "No flagged result was found among parameters with configured comparison rules. "
-            "This is not proof of potability: some displayed parameters are not compared, "
-            "microbiological tests are not included, and the full applicable standard has "
-            "not been assessed."
-        ),
+        "status": water_use_assessment["overall_status"],
+        "title": water_use_assessment["title"],
+        "message": water_use_assessment["message"],
         "is_drinkable_confirmed": False,
-        "configured_comparisons": sum(item["status"] != "NOT_ASSESSED_NO_REFERENCE" for item in comparisons),
+        "configured_comparisons": sum(
+            item["status"] != "NOT_ASSESSED_NO_REFERENCE" for item in comparisons
+        ),
         "total_parameters": len(comparisons),
+        "flagged_parameters": water_use_assessment["flagged_parameters"],
+        "unassessed_parameters": water_use_assessment["unassessed_parameters"],
+        "missing_tests": water_use_assessment["missing_tests"],
     }
     report_id = str(uuid.uuid4())
     record = {
@@ -139,6 +134,8 @@ def analyze(payload: AnalysisRequest) -> dict:
         "standard": STANDARD_LABEL,
         "comparisons": comparisons,
         "potability_assessment": potability_assessment,
+        "water_use_assessment": water_use_assessment,
+        "extraction": payload.extraction,
         "evidence": evidence,
         "notice": "This limited comparison is not a water-safety certificate. It does not replace complete laboratory testing or official advice.",
     }
@@ -219,6 +216,10 @@ async def extract_report(file: UploadFile = File(...)) -> dict:
         raise HTTPException(status_code=422, detail="The uploaded file does not have a valid PDF header.")
 
     try:
-        return extract_pdf_text(contents)
+        return extract_pdf_text(
+            contents,
+            max_pages=settings.max_pdf_pages,
+            enable_ocr=settings.enable_pdf_ocr,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
