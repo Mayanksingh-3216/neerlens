@@ -57,7 +57,15 @@ function StatusPill({ status }) {
   const { t } = useLanguage()
   const safe = ['WITHIN_STATED_RANGE', 'WITHIN_ACCEPTABLE_LIMIT', 'WITHIN_STATED_LIMIT'].includes(status)
   const moderate = status === 'ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE'
-  const statusLabels = { WITHIN_STATED_RANGE: 'Within stated range', WITHIN_ACCEPTABLE_LIMIT: 'Within acceptable limit', WITHIN_STATED_LIMIT: 'Within stated limit', ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE: 'Above acceptable within permissible' }
+  const statusLabels = {
+    WITHIN_STATED_RANGE: 'Within stated range',
+    WITHIN_ACCEPTABLE_LIMIT: 'Within acceptable limit',
+    WITHIN_STATED_LIMIT: 'Within stated limit',
+    ABOVE_ACCEPTABLE_WITHIN_PERMISSIBLE: 'Above acceptable within permissible',
+    ABOVE_DISPLAYED_PERMISSIBLE_LIMIT: 'Above displayed permissible limit',
+    ABOVE_STATED_LIMIT: 'Above stated limit',
+    OUTSIDE_STATED_RANGE: 'Outside stated range',
+  }
   const label = t(statusLabels[status] || 'Not analysed')
   return <span className={`status-pill ${safe ? 'status-good' : moderate ? 'status-warn' : 'status-alert'}`}>{label}</span>
 }
@@ -416,12 +424,14 @@ export default function App() {
     setReadings((current) => ({ ...current, [key]: value }))
     setOrigin('user')
     setConfirmed(false)
+    setResult(null)
   }
 
   function updateMetadata(key, value) {
     setMetadata((current) => ({ ...current, [key]: value }))
     setOrigin('user')
     setConfirmed(false)
+    setResult(null)
   }
 
   function loadDemo() {
@@ -445,10 +455,13 @@ export default function App() {
     setError('')
     setUploadMessage(t('Reading PDF text…'))
     setFileName(file.name)
+    setResult(null)
     try {
       const data = await extractPdf(file)
       if (data.candidates) {
-        setReadings((current) => ({ ...current, ...Object.fromEntries(Object.entries(data.candidates).map(([key, value]) => [key, String(value)])) }))
+        // A newly uploaded report replaces prior extracted/manual readings so values
+        // from an older report cannot silently carry into this analysis.
+        setReadings({ ...emptyReadings, ...Object.fromEntries(Object.entries(data.candidates).map(([key, value]) => [key, String(value)])) })
         setOrigin('user')
         setConfirmed(false)
       }
@@ -517,7 +530,7 @@ export default function App() {
               </div>
 
               <div className="upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); handleFile(event.dataTransfer.files?.[0]) }}>
-                <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => handleFile(event.target.files?.[0])} />
+                <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => { const file = event.target.files?.[0]; handleFile(file); event.target.value = '' }} />
                 <div className="upload-symbol"><CloudUpload size={24} /></div>
                 <div className="upload-title">{t("Drop your lab report here")}</div>
                 <div className="upload-description">{t("PDF document · up to 8 MB · text-based PDFs in this starter")}</div>
@@ -548,7 +561,7 @@ export default function App() {
                   ))}
                 </div>
 
-                <label className="confirmation-check"><input type="checkbox" checked={confirmed} onChange={(event) => { setConfirmed(event.target.checked); if (origin === 'demo') setOrigin('user') }} /><span className="custom-check"><Check size={12} /></span><span>{t("I have reviewed the entered values and units against the original report.")}</span></label>
+                <label className="confirmation-check"><input type="checkbox" checked={confirmed} onChange={(event) => { setConfirmed(event.target.checked); if (origin === 'demo') setOrigin('user'); setResult(null) }} /><span className="custom-check"><Check size={12} /></span><span>{t("I have reviewed the entered values and units against the original report.")}</span></label>
                 {error && <div className="error-banner"><CircleAlert size={16} />{error}</div>}
                 <div className="form-actions"><button className="primary-button" type="submit" disabled={loading || extracting}>{loading ? <LoaderCircle size={17} className="spin" /> : <Sparkles size={17} />} {loading ? t('Analysing evidence…') : t('Analyse report')} <ArrowRight size={16} /></button><button className="text-button" type="button" onClick={loadDemo}><RefreshCw size={14} /> {t("Load demo data")}</button></div>
               </form>
@@ -567,7 +580,7 @@ export default function App() {
                   <EvidenceMini icon={FileText} title={t("Source reference")} detail={metadata.source_reference || t("No source reference added")} state={metadata.source_reference ? 'recorded' : 'pending'} />
                   <EvidenceMini icon={BadgeCheck} title={t("User confirmation")} detail={confirmed ? t("Readings reviewed") : t("Review readings before analysis")} state={confirmed ? 'recorded' : 'review'} />
                 </div>
-                <div className="evidence-meter"><div className="meter-heading"><span>{t("Evidence fields recorded")}</span><strong>{evidenceCount}/5</strong></div><div className="meter-track"><span style={{ width: `${(evidenceCount / 6) * 100}%` }} /></div><small>{t("This is a metadata checklist, not a water-safety or confidence score.")}</small></div>
+                <div className="evidence-meter"><div className="meter-heading"><span>{t("Evidence fields recorded")}</span><strong>{evidenceCount}/6</strong></div><div className="meter-track"><span style={{ width: `${(evidenceCount / 6) * 100}%` }} /></div><small>{t("This is a metadata checklist, not a water-safety or confidence score.")}</small></div>
               </section>
 
               <section className="insight-card">
