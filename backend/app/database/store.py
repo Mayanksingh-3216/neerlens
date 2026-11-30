@@ -76,3 +76,11 @@ def list_reports(limit: int = 10) -> list[dict[str, Any]]:
         key=lambda document: document.get("created_at", ""),
         reverse=True,
     )[:safe_limit]
+
+
+def delete_report(report_id: str) -> bool:
+    """Delete a saved report record from the configured store."""
+    if _collection is not None:
+        result = _collection.delete_one({"report_id": report_id})
+        return result.deleted_count > 0
+    return _memory_reports.pop(report_id, None) is not None
