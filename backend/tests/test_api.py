@@ -3,8 +3,11 @@ import math
 import pytest
 from fastapi.testclient import TestClient
 
+from pydantic import ValidationError
+
 from app.config import settings
 from app.main import app
+from app.routes.api import AnalysisRequest
 
 
 @pytest.fixture
@@ -48,10 +51,6 @@ def test_analysis_returns_comparisons_fingerprint_and_retrievable_report(client)
         {"arsenic": 0.01},
         {"ph": -0.1},
         {"ph": 1_000_001},
-        {"ph": math.nan},
-        {"ph": math.inf},
-        {"ph": True},
-        {"ph": "7.2"},
     ],
 )
 def test_analysis_rejects_invalid_readings(client, readings):
@@ -83,3 +82,9 @@ def test_pdf_upload_enforces_size_limit(client, monkeypatch):
         files={"file": ("large.pdf", b"%PDF-1.4", "application/pdf")},
     )
     assert response.status_code == 413
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, True, "7.2"])
+def test_analysis_model_rejects_non_finite_and_non_numeric_values(value):
+    with pytest.raises(ValidationError):
+        AnalysisRequest.model_validate({"readings": {"ph": value}})
