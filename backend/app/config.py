@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     mongodb_database: str = "neerlens"
     frontend_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_upload_mb: int = 8
+    max_pdf_pages: int = 60
+    enable_pdf_ocr: bool = False
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.1-flash-lite"
 

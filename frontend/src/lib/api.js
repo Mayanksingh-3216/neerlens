@@ -55,3 +55,11 @@ export async function explainHomeCheck(payload) {
   })
   return parseResponse(response)
 }
+
+
+export async function deleteReport(reportId) {
+  const response = await fetch(API_BASE + '/api/v1/reports/' + encodeURIComponent(reportId), {
+    method: 'DELETE',
+  })
+  return parseResponse(response)
+}

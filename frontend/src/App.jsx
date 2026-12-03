@@ -32,7 +32,7 @@ import {
   Waves,
   X,
 } from 'lucide-react'
-import { analyzeReport, extractPdf, getHealth, listReports, explainHomeCheck } from './lib/api'
+import { analyzeReport, extractPdf, getHealth, listReports, deleteReport, explainHomeCheck } from './lib/api'
 import { useLanguage } from './lib/i18n.jsx'
 import WaterResultVisual from './components/WaterResultVisual'
 
@@ -165,42 +165,295 @@ function EvidenceMini({ icon: Icon, title, detail, state = 'pending' }) {
 
 function AnalysisResults({ result }) {
   const { t } = useLanguage()
+  const [dialog, setDialog] = useState(null)
+  const dialogRef = useRef(null)
+  const lastFocusedRef = useRef(null)
+
+  useEffect(() => {
+    if (!dialog) return undefined
+    lastFocusedRef.current = document.activeElement
+    const dialogNode = dialogRef.current
+    const focusable = () => dialogNode?.querySelectorAll(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ) || []
+    const first = focusable()[0]
+    first?.focus()
+
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        setDialog(null)
+        return
+      }
+      if (event.key === 'Tab') {
+        const items = Array.from(focusable())
+        if (!items.length) return
+        const firstItem = items[0]
+        const lastItem = items[items.length - 1]
+        if (event.shiftKey && document.activeElement === firstItem) {
+          event.preventDefault()
+          lastItem.focus()
+        } else if (!event.shiftKey && document.activeElement === lastItem) {
+          event.preventDefault()
+          firstItem.focus()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      lastFocusedRef.current?.focus?.()
+    }
+  }, [dialog])
+
   if (!result) return null
+
+  const assessment = result.potability_assessment || {}
+  const waterUses = result.water_use_assessment?.uses || []
+  const extraction = result.extraction || null
+  const extractionRecords = extraction?.parameter_records || []
+  const assessmentClass = assessment.status === 'POTENTIAL_CONCERN'
+    ? 'potability-warning'
+    : assessment.status === 'CONDITIONAL_REVIEW'
+      ? 'potability-conditional'
+      : 'potability-unverified'
+
+  function statusLabel(status) {
+    const labels = {
+      NOT_RECOMMENDED_BASED_ON_DETECTED_CONCERN: 'Not recommended based on detected concern',
+      CONDITIONAL_FURTHER_CHECKS_REQUIRED: 'Conditional — further checks required',
+      NOT_ASSESSED_INSUFFICIENT_EVIDENCE: 'Not assessed — insufficient evidence',
+    }
+    return t(labels[status] || status || 'Not assessed')
+  }
+
+  const selectedParameterRecord = dialog?.type === 'parameter'
+    ? extractionRecords.find((item) => item.parameter === dialog.item.parameter)
+    : null
+
   return (
     <section className="result-section" id="results">
       <div className="section-heading result-heading">
-        <div><div className="eyebrow">{t("ANALYSIS OUTPUT")}</div><h2>{t("Your report, understood.")}</h2><p>{t("Each reading is compared individually. This is not a water-safety certificate.")}</p></div>
-        <span className={`origin-tag ${result.data_origin === 'demo' ? 'origin-demo' : ''}`}>{result.data_origin === 'demo' ? t('SIMULATED DEMO') : t('USER-ENTERED DATA')}</span>
+        <div>
+          <div className="eyebrow">{t("ANALYSIS OUTPUT")}</div>
+          <h2>{t("Your report, understood.")}</h2>
+          <p>{t("Each reading is compared individually. This is not a water-safety certificate.")}</p>
+        </div>
+        <div className="result-heading-actions">
+          <button type="button" className="outline-button" onClick={() => {
+            const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' })
+            const url = URL.createObjectURL(blob)
+            const anchor = document.createElement('a')
+            anchor.href = url
+            anchor.download = `neerlens-report-${result.report_id?.slice(0, 8) || 'analysis'}.json`
+            anchor.click()
+            URL.revokeObjectURL(url)
+          }}>{t("Download JSON")}</button>
+          <button type="button" className="outline-button" onClick={() => window.print()}>{t("Print / Save PDF")}</button>
+          <span className={`origin-tag ${result.data_origin === 'demo' ? 'origin-demo' : ''}`}>
+            {result.data_origin === 'demo' ? t('SIMULATED DEMO') : t('USER-ENTERED DATA')}
+          </span>
+        </div>
       </div>
-      <div className={`potability-banner ${result.potability_assessment?.status === 'POTENTIAL_CONCERN' ? 'potability-warning' : 'potability-unverified'}`}>
+
+      <div className={`potability-banner ${assessmentClass}`}>
         <div className="potability-banner-icon"><ShieldCheck size={22} /></div>
         <div className="potability-banner-copy">
           <div className="eyebrow">{t("DRINKING-WATER SUITABILITY SCREEN")}</div>
-          <h3>{t(result.potability_assessment?.title || "Not confirmed safe to drink")}</h3>
-          <p>{t(result.potability_assessment?.message || "This limited report cannot establish potability. Use a competent laboratory and follow official local advice.")}</p>
+          <h3>{t(assessment.title || "Not confirmed safe to drink")}</h3>
+          <p>{t(assessment.message || "This limited report cannot establish potability. Use a competent laboratory and follow official local advice.")}</p>
+          <div className="assessment-meta">
+            <span>{assessment.configured_comparisons ?? result.comparisons.length} {t("configured comparisons")}</span>
+            <span>{assessment.total_parameters ?? result.comparisons.length} {t("reported parameters")}</span>
+            <span>{(assessment.missing_tests || []).length} {t("evidence gaps to review")}</span>
+          </div>
           <small>{t("NeerLens does not certify water as drinkable. This screen is not a substitute for complete chemical and microbiological testing.")}</small>
         </div>
       </div>
+
       <WaterResultVisual result={result} t={t} />
+
+      <section className="use-assessment-section">
+        <div className="section-heading">
+          <div>
+            <div className="eyebrow">{t("USE-SPECIFIC REVIEW")}</div>
+            <h2>{t("What can this water be used for?")}</h2>
+            <p>{t("Each use needs its own verified criteria. An unassessed use is not a safe-use recommendation.")}</p>
+          </div>
+        </div>
+        <div className="water-use-grid">
+          {waterUses.map((use) => (
+            <button
+              type="button"
+              key={use.key}
+              className="water-use-card"
+              onClick={() => setDialog({ type: 'use', item: use })}
+            >
+              <span className="water-use-label">{t(use.label)}</span>
+              <strong>{statusLabel(use.status)}</strong>
+              <span>{t("View reasons and missing evidence")} <ArrowUpRight size={13} /></span>
+            </button>
+          ))}
+        </div>
+        {result.water_use_assessment?.notice && (
+          <p className="water-use-notice">{t(result.water_use_assessment.notice)}</p>
+        )}
+      </section>
+
+      <div className="parameter-register-heading">
+        <div>
+          <div className="eyebrow">{t("DETECTED PARAMETER REGISTER")}</div>
+          <h2>{t("All reported readings")}</h2>
+          <p>{t("Open any parameter to review its reference, explanation and PDF source context.")}</p>
+        </div>
+        <span className="history-count">{result.comparisons.length} {t("PARAMETERS")}</span>
+      </div>
       <div className="result-grid">
         {result.comparisons.map((item) => (
-          <article className="result-card" key={item.parameter}>
+          <button
+            type="button"
+            className="result-card result-card-button"
+            key={item.parameter}
+            onClick={() => setDialog({ type: 'parameter', item })}
+          >
             <div className="result-card-top"><span>{t(item.label)}</span><StatusPill status={item.status} /></div>
             <div className="result-reading">{item.value}<small>{item.unit}</small></div>
             <div className="reference-line"><span>{t("REFERENCE")}</span><strong>{t(item.reference)}</strong></div>
             <p>{t(item.message)}</p>
-          </article>
+            <span className="parameter-detail-link">{t("View parameter details")} <ArrowUpRight size={13} /></span>
+          </button>
         ))}
       </div>
+
+      {extraction && (
+        <section className="extraction-results-card">
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">{t("DOCUMENT PROVENANCE")}</div>
+              <h2>{t("PDF extraction review")}</h2>
+              <p>{extraction.page_count || 0} {t("pages")} · {extraction.extracted_characters || 0} {t("characters extracted")}</p>
+            </div>
+            <span className="history-count">{extractionRecords.length} {t("DETECTED")}</span>
+          </div>
+          {extraction.warnings?.length > 0 && (
+            <div className="extraction-warning-list">
+              <strong><Info size={15} /> {t("Review warnings")}</strong>
+              <ul>{extraction.warnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
+            </div>
+          )}
+          {extraction.document_metadata && Object.keys(extraction.document_metadata).length > 0 && (
+            <div className="document-metadata-grid">
+              {Object.entries(extraction.document_metadata).map(([key, value]) => (
+                <div className="document-metadata-item" key={key}>
+                  <span>{t(key.replaceAll('_', ' '))}</span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+          {extractionRecords.length > 0 && (
+            <div className="extraction-table-wrap">
+              <table className="extraction-table">
+                <thead><tr><th>{t("Parameter")}</th><th>{t("Value")}</th><th>{t("Unit")}</th><th>{t("Source page")}</th><th>{t("Review status")}</th></tr></thead>
+                <tbody>
+                  {extractionRecords.map((item) => (
+                    <tr key={item.parameter}>
+                      <td>{t(item.parameter)}</td>
+                      <td>{item.conflicting_values ? t("Conflicting values") : item.value ?? '—'}</td>
+                      <td>{item.unit_detected || t("Unit missing")}</td>
+                      <td>{(item.page_numbers || [item.page_number]).filter(Boolean).join(', ') || '—'}</td>
+                      <td>{t(item.review_status || "Review required")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {extraction.pages?.length > 0 && (
+            <details className="extraction-text-details">
+              <summary>{t("View extracted page text and context")}</summary>
+              {extraction.pages.map((page) => (
+                <div className="extraction-page-preview" key={page.page_number}>
+                  <strong>{t("Page")} {page.page_number} · {t(page.extraction_method)}</strong>
+                  <pre>{page.text_excerpt || t("No selectable text found on this page.")}</pre>
+                </div>
+              ))}
+            </details>
+          )}
+        </section>
+      )}
+
       <div className="report-integrity-card">
         <div className="integrity-icon"><Fingerprint size={21} /></div>
-        <div className="integrity-copy"><strong>{t("Report fingerprint generated")}</strong><span>{t("SHA-256 · Use this fingerprint to identify this saved record.")}</span><code>{result.fingerprint_sha256}</code></div>
-        <button className="copy-button" onClick={() => navigator.clipboard?.writeText(result.fingerprint_sha256)}><ClipboardCheck size={15} /> {t("Copy")}</button>
+        <div className="integrity-copy">
+          <strong>{t("Report fingerprint generated")}</strong>
+          <span>{t("SHA-256 · Use this fingerprint to identify this saved record.")}</span>
+          <code>{result.fingerprint_sha256}</code>
+        </div>
+        <button className="copy-button" onClick={() => navigator.clipboard?.writeText(result.fingerprint_sha256)}>
+          <ClipboardCheck size={15} /> {t("Copy")}
+        </button>
       </div>
       {result.evidence?.caveats?.length > 0 && (
-        <div className="caveat-card"><div className="caveat-title"><Info size={17} /> {t("Evidence limitations to review")}</div><ul>{result.evidence.caveats.map((item, index) => <li key={index}>{t(item)}</li>)}</ul></div>
+        <div className="caveat-card">
+          <div className="caveat-title"><Info size={17} /> {t("Evidence limitations to review")}</div>
+          <ul>{result.evidence.caveats.map((item, index) => <li key={index}>{t(item)}</li>)}</ul>
+        </div>
+      )}
+      {assessment.missing_tests?.length > 0 && (
+        <div className="caveat-card">
+          <div className="caveat-title"><Info size={17} /> {t("Additional evidence required")}</div>
+          <ul>{assessment.missing_tests.map((item, index) => <li key={index}>{t(item)}</li>)}</ul>
+        </div>
       )}
       <div className="result-disclaimer"><ShieldCheck size={17} /><span>{t(result.notice)}</span></div>
+
+      {dialog && (
+        <div
+          className="detail-dialog-backdrop"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(null) }}
+        >
+          <section ref={dialogRef} className="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title">
+            <div className="detail-dialog-header">
+              <div>
+                <div className="eyebrow">{dialog.type === 'parameter' ? t("PARAMETER DETAIL") : t("WATER USE DETAIL")}</div>
+                <h3 id="detail-dialog-title">{dialog.type === 'parameter' ? t(dialog.item.label) : t(dialog.item.label)}</h3>
+              </div>
+              <button type="button" className="icon-button" onClick={() => setDialog(null)} aria-label={t("Close details")}><X size={19} /></button>
+            </div>
+            {dialog.type === 'parameter' ? (
+              <div className="detail-dialog-body">
+                <div className="dialog-reading">{dialog.item.value} <span>{dialog.item.unit}</span></div>
+                <StatusPill status={dialog.item.status} />
+                <p>{t(dialog.item.message)}</p>
+                <div className="reference-line"><span>{t("REFERENCE")}</span><strong>{t(dialog.item.reference)}</strong></div>
+                {dialog.item.explanation && <p>{t(dialog.item.explanation)}</p>}
+                {selectedParameterRecord && (
+                  <div className="dialog-source-context">
+                    <strong>{t("Original PDF context")}</strong>
+                    <p>{t("Pages")}: {(selectedParameterRecord.page_numbers || [selectedParameterRecord.page_number]).filter(Boolean).join(', ') || '—'}</p>
+                    {(selectedParameterRecord.occurrences || []).slice(0, 5).map((occurrence, index) => (
+                      <blockquote key={index}>
+                        <small>{t("Page")} {occurrence.page_number} · {occurrence.extraction_method}</small>
+                        <p>{occurrence.source_context}</p>
+                      </blockquote>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="detail-dialog-body">
+                <strong>{statusLabel(dialog.item.status)}</strong>
+                <p>{t(dialog.item.reason)}</p>
+                <h4>{t("Missing evidence / criteria")}</h4>
+                <ul>{(dialog.item.missing_evidence || []).map((item, index) => <li key={index}>{t(item)}</li>)}</ul>
+              </div>
+            )}
+            <div className="detail-dialog-footer">
+              <button type="button" className="primary-button" onClick={() => setDialog(null)}>{t("Close")}</button>
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   )
 }
@@ -416,20 +669,40 @@ export default function App() {
   const [origin, setOrigin] = useState('user')
   const [result, setResult] = useState(null)
   const [history, setHistory] = useState([])
+  const [historySearch, setHistorySearch] = useState('')
+  const [pendingDelete, setPendingDelete] = useState(null)
+  const [deletingReport, setDeletingReport] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [loading, setLoading] = useState(false)
   const [extracting, setExtracting] = useState(false)
   const [error, setError] = useState('')
   const [uploadMessage, setUploadMessage] = useState('')
+  const [extractionData, setExtractionData] = useState(null)
   const [fileName, setFileName] = useState('')
   const fileInput = useRef(null)
 
   useEffect(() => {
     getHealth().then(setHealth).catch(() => setHealth({ status: 'offline', storage: 'unknown' }))
-    listReports(5).then((data) => setHistory(Array.isArray(data.reports) ? data.reports : [])).catch(() => setHistory([]))
+    listReports(50).then((data) => setHistory(Array.isArray(data.reports) ? data.reports : [])).catch(() => setHistory([]))
   }, [])
+
+  useEffect(() => {
+    if (!pendingDelete) return undefined
+    function onKeyDown(event) {
+      if (event.key === 'Escape' && !deletingReport) setPendingDelete(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [pendingDelete, deletingReport])
 
   const filledCount = useMemo(() => Object.values(readings).filter((value) => value !== '').length, [readings])
   const evidenceCount = useMemo(() => [metadata.sample_date, metadata.location, metadata.source_type, metadata.laboratory, metadata.source_reference, confirmed].filter(Boolean).length, [metadata, confirmed])
+  const filteredHistory = useMemo(() => {
+    const query = historySearch.trim().toLowerCase()
+    if (!query) return history
+    return history.filter((item) => [item.report_id, item.metadata?.location, item.metadata?.source_type, item.data_origin]
+      .some((value) => String(value || '').toLowerCase().includes(query)))
+  }, [history, historySearch])
 
   function navigate(id) {
     setActiveNav(id)
@@ -457,6 +730,7 @@ export default function App() {
     setConfirmed(true)
     setOrigin('demo')
     setFileName('')
+    setExtractionData(null)
     setUploadMessage(t('Simulated readings loaded. No document is attached; this is not a real laboratory report or government sample.'))
     setError('')
     setResult(null)
@@ -471,10 +745,12 @@ export default function App() {
     setExtracting(true)
     setError('')
     setUploadMessage(t('Reading PDF text…'))
+    setExtractionData(null)
     setFileName(file.name)
     setResult(null)
     try {
       const data = await extractPdf(file)
+      setExtractionData(data)
       if (data.candidates) {
         // A newly uploaded report replaces prior extracted/manual readings so values
         // from an older report cannot silently carry into this analysis.
@@ -497,7 +773,11 @@ export default function App() {
     setError('')
     const numericReadings = Object.fromEntries(Object.entries(readings).filter(([, value]) => value !== '').map(([key, value]) => [key, Number(value)]))
     if (Object.keys(numericReadings).length === 0) {
-      setError(t('Enter at least one reading before running analysis.'))
+      setError(t('No values are selected yet. Use the first-listed-values button in the PDF review section or choose a value in a row.'))
+      return
+    }
+    if (extractionData && !confirmed) {
+      setError(t('Please review the selected PDF readings and tick the confirmation checkbox before analysis.'))
       return
     }
     if (Object.values(numericReadings).some((value) => !Number.isFinite(value) || value < 0)) {
@@ -506,9 +786,9 @@ export default function App() {
     }
     setLoading(true)
     try {
-      const data = await analyzeReport({ ...metadata, readings: numericReadings, user_confirmed: confirmed, data_origin: origin })
+      const data = await analyzeReport({ ...metadata, readings: numericReadings, user_confirmed: confirmed, data_origin: origin, extraction: extractionData })
       setResult(data)
-      setHistory((items) => [data, ...items].slice(0, 5))
+      setHistory((items) => [data, ...items].slice(0, 50))
       setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
     } catch (err) {
       setError(`${err.message}. ${t('Check that the FastAPI backend is running at the configured API URL.')}`)
@@ -552,9 +832,96 @@ export default function App() {
                 <div className="upload-title">{t("Drop your lab report here")}</div>
                 <div className="upload-description">{t("PDF document · up to 8 MB · text-based PDFs in this starter")}</div>
                 <button type="button" className="upload-button" onClick={() => fileInput.current?.click()} disabled={extracting}>{extracting ? <LoaderCircle className="spin" size={16} /> : <ArrowDownToLine size={16} />} {extracting ? t('Reading document…') : t('Choose PDF')}</button>
-                {fileName && <div className="file-chip"><FileText size={14} /><span>{fileName}</span><button aria-label={t("Clear selected file")} onClick={() => { setFileName(''); setUploadMessage('') }}><X size={13} /></button></div>}
+                {fileName && <div className="file-chip"><FileText size={14} /><span>{fileName}</span><button aria-label={t("Clear selected file")} onClick={() => { setFileName(''); setUploadMessage(''); setExtractionData(null) }}><X size={13} /></button></div>}
                 {uploadMessage && <div className="upload-feedback"><Info size={14} />{uploadMessage}</div>}
               </div>
+
+              {extractionData && (
+                <section className="upload-extraction-review">
+                  <div className="upload-extraction-heading">
+                    <div>
+                      <div className="eyebrow">{t("DOCUMENT INTELLIGENCE")}</div>
+                      <strong>{t("Detected report values")}</strong>
+                      <span>{extractionData.page_count || 0} {t("pages")} · {extractionData.extracted_characters || 0} {t("characters extracted")}</span>
+                    </div>
+                    <span className="history-count">{(extractionData.parameter_records || []).length} {t("DETECTED")}</span>
+                  </div>
+                  <div className="upload-extraction-actions">
+                    <div>
+                      <strong>{Object.keys(readings).filter((key) => readings[key] !== '' && (extractionData.parameter_records || []).some((record) => record.parameter === key)).length} / {(extractionData.parameter_records || []).length} {t("values selected")}</strong>
+                      <span>{t("The PDF repeats results in its appendix. You can load the first listed value for each parameter, then review it against the original PDF.")}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="outline-button"
+                      onClick={() => {
+                        const nextReadings = { ...emptyReadings }
+                        for (const record of extractionData.parameter_records || []) {
+                          const first = record.occurrences?.[0]
+                          if (first && record.unit_compatible === true) {
+                            nextReadings[record.parameter] = String(first.value)
+                          }
+                        }
+                        setReadings(nextReadings)
+                        setOrigin('user')
+                        setConfirmed(false)
+                        setResult(null)
+                        setError('')
+                      }}
+                    >
+                      {t("Use first listed values")}
+                    </button>
+                  </div>
+                  {(extractionData.warnings || []).length > 0 && (
+                    <div className="upload-extraction-warnings">
+                      <strong><Info size={14} /> {t("Manual review required")}</strong>
+                      <ul>{extractionData.warnings.map((warning, index) => <li key={index}>{t(warning)}</li>)}</ul>
+                    </div>
+                  )}
+                  {(extractionData.parameter_records || []).length > 0 && (
+                    <div className="extraction-table-wrap">
+                      <table className="extraction-table">
+                        <thead><tr><th>{t("Parameter")}</th><th>{t("Detected value")}</th><th>{t("Unit")}</th><th>{t("PDF page")}</th></tr></thead>
+                        <tbody>
+                          {extractionData.parameter_records.map((record) => (
+                            <tr key={record.parameter}>
+                              <td>{t(record.parameter)}</td>
+                              <td>
+                                {record.conflicting_values ? (
+                                  <select
+                                    value={readings[record.parameter] ?? ''}
+                                    aria-label={`${t("Choose verified value for")} ${record.parameter}`}
+                                    onChange={(event) => {
+                                      if (event.target.value !== '') updateReading(record.parameter, event.target.value)
+                                    }}
+                                  >
+                                    <option value="">{t("Choose a value from the report…")}</option>
+                                    {(record.occurrences || []).map((occurrence, index) => (
+                                      <option key={`${record.parameter}-${index}`} value={String(occurrence.value)}>
+                                        {occurrence.value} {occurrence.unit_detected || ''} · {t("Page")} {occurrence.page_number}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : record.value !== null && record.value !== undefined ? (
+                                  <strong>{record.value}</strong>
+                                ) : '—'}
+                              </td>
+                              <td>{record.unit_detected || t("Unit missing")}</td>
+                              <td>{(record.page_numbers || [record.page_number]).filter(Boolean).join(', ') || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {extractionData.text_preview && (
+                    <details className="extraction-text-details">
+                      <summary>{t("Preview extracted document text")}</summary>
+                      <pre>{extractionData.text_preview}</pre>
+                    </details>
+                  )}
+                </section>
+              )}
 
               <div className="or-divider"><span>{t("OR ENTER READINGS MANUALLY")}</span></div>
               <form onSubmit={runAnalysis}>
@@ -622,13 +989,99 @@ export default function App() {
           {result && <AnalysisResults result={result} />}
 
           <section className="history-section" id="history">
-            <div className="section-heading"><div><div className="eyebrow">{t("YOUR WORKSPACE")}</div><h2>{t("Recent report activity")}</h2><p>{t("Latest reports available in this workspace.")}</p></div><span className="history-count">{history.length} {t("RECORDS")}</span></div>
+            <div className="section-heading history-heading">
+              <div>
+                <div className="eyebrow">{t("YOUR WORKSPACE")}</div>
+                <h2>{t("Recent report activity")}</h2>
+                <p>{t("Latest reports available in this workspace.")}</p>
+              </div>
+              <span className="history-count">{history.length} {t("RECORDS")}</span>
+            </div>
+            {history.length > 0 && (
+              <label className="history-search">
+                <FileSearch size={16} />
+                <input
+                  type="search"
+                  value={historySearch}
+                  onChange={(event) => setHistorySearch(event.target.value)}
+                  placeholder={t("Search report ID, location or source")}
+                  aria-label={t("Search report ID, location or source")}
+                />
+                {historySearch && <button type="button" onClick={() => setHistorySearch('')} aria-label={t("Clear search")}>×</button>}
+              </label>
+            )}
             {history.length === 0 ? (
-              <div className="empty-history"><div className="empty-history-icon"><FileSearch size={21} /></div><div><strong>{t("No reports analysed yet")}</strong><span>{t("Your completed analyses will appear here. Try the clearly labelled sample demo to explore the workflow.")}</span></div><button onClick={loadDemo}>{t("Try sample")} <ArrowRight size={14} /></button></div>
+              <div className="empty-history">
+                <div className="empty-history-icon"><FileSearch size={21} /></div>
+                <div><strong>{t("No reports analysed yet")}</strong><span>{t("Your completed analyses will appear here. Try the clearly labelled sample demo to explore the workflow.")}</span></div>
+                <button onClick={loadDemo}>{t("Try sample")} <ArrowRight size={14} /></button>
+              </div>
+            ) : filteredHistory.length === 0 ? (
+              <div className="empty-history history-no-match">
+                <div className="empty-history-icon"><FileSearch size={21} /></div>
+                <div><strong>{t("No reports match this search")}</strong><span>{t("Try another report ID, location or water source.")}</span></div>
+              </div>
             ) : (
-              <div className="history-table-wrap"><table className="history-table"><thead><tr><th>{t("REPORT ID")}</th><th>{t("LOCATION")}</th><th>{t("CREATED")}</th><th>{t("TYPE")}</th><th>{t("FINGERPRINT")}</th><th>{t("ACTION")}</th></tr></thead><tbody>{history.map((item) => <tr key={item.report_id}><td><span className="report-id"><FileText size={14} />{item.report_id.slice(0, 8)}</span></td><td>{item.metadata?.location || t('Not specified')}</td><td>{new Date(item.created_at).toLocaleString()}</td><td><span className="history-type">{item.data_origin === 'demo' ? t('Demo') : t('User report')}</span></td><td><code>{item.fingerprint_sha256.slice(0, 14)}…</code></td><td><button type="button" className="history-open-button" aria-label={`${t('Open report')} ${item.report_id.slice(0, 8)}`} onClick={() => { setResult(item); setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }}>{t("Open report")} <ArrowUpRight size={13} /></button></td></tr>)}</tbody></table></div>
+              <div className="history-table-wrap">
+                <table className="history-table">
+                  <thead><tr><th>{t("REPORT ID")}</th><th>{t("LOCATION")}</th><th>{t("CREATED")}</th><th>{t("TYPE")}</th><th>{t("FINGERPRINT")}</th><th>{t("ACTION")}</th></tr></thead>
+                  <tbody>
+                    {filteredHistory.map((item) => (
+                      <tr key={item.report_id}>
+                        <td><span className="report-id"><FileText size={14} />{item.report_id.slice(0, 8)}</span></td>
+                        <td>{item.metadata?.location || t('Not specified')}</td>
+                        <td>{new Date(item.created_at).toLocaleString()}</td>
+                        <td><span className="history-type">{item.data_origin === 'demo' ? t('Demo') : t('User report')}</span></td>
+                        <td><code>{item.fingerprint_sha256.slice(0, 14)}…</code></td>
+                        <td>
+                          <div className="history-row-actions">
+                            <button type="button" className="history-open-button" aria-label={t('Open report') + ' ' + item.report_id.slice(0, 8)} onClick={() => { setResult(item); setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }}>{t("Open report")} <ArrowUpRight size={13} /></button>
+                            <button type="button" className="history-delete-button" aria-label={t('Delete report') + ' ' + item.report_id.slice(0, 8)} onClick={() => { setPendingDelete(item); setDeleteError('') }}>{t("Delete")}</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
+
+          {pendingDelete && (
+            <div className="detail-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingReport) setPendingDelete(null) }}>
+              <section className="detail-dialog delete-report-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-report-title">
+                <div className="detail-dialog-header">
+                  <div>
+                    <div className="eyebrow">{t("REPORT HISTORY")}</div>
+                    <h3 id="delete-report-title">{t("Delete saved report?")}</h3>
+                  </div>
+                  <button type="button" className="icon-button" onClick={() => setPendingDelete(null)} disabled={deletingReport} aria-label={t("Close details")}><X size={19} /></button>
+                </div>
+                <div className="detail-dialog-body">
+                  <p>{t("Are you sure you want to delete this saved report? This action cannot be undone.")}</p>
+                  <strong>{pendingDelete.report_id}</strong>
+                  {deleteError && <div className="error-banner">{deleteError}</div>}
+                </div>
+                <div className="detail-dialog-footer">
+                  <button type="button" className="text-button" onClick={() => setPendingDelete(null)} disabled={deletingReport}>{t("Cancel")}</button>
+                  <button type="button" className="history-confirm-delete" onClick={async () => {
+                    setDeletingReport(true)
+                    setDeleteError('')
+                    try {
+                      await deleteReport(pendingDelete.report_id)
+                      setHistory((items) => items.filter((item) => item.report_id !== pendingDelete.report_id))
+                      setResult((current) => current?.report_id === pendingDelete.report_id ? null : current)
+                      setPendingDelete(null)
+                    } catch (error) {
+                      setDeleteError(error.message || t("Could not delete this report."))
+                    } finally {
+                      setDeletingReport(false)
+                    }
+                  }} disabled={deletingReport}>{deletingReport ? t("Deleting…") : t("Delete report")}</button>
+                </div>
+              </section>
+            </div>
+          )}
 
           <footer className="page-footer"><div className="footer-brand"><Droplet size={16} fill="currentColor" /> neerlens<span>.</span></div><span>{t("Built for clearer water evidence · SDG 6")}</span><span className="footer-disclaimer">{t("Not a laboratory or water-safety certification service.")}</span></footer>
         </div>

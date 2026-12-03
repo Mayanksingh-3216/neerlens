@@ -75,23 +75,29 @@ The backend works in local in-memory mode when `MONGODB_URI` is blank. To persis
 
 Never place the MongoDB URI or AI API key in frontend environment variables. Never commit `.env` files.
 
-## 5. Current starter functionality
+## 5. Current prototype functionality
 
-- Premium responsive dashboard UI
-- Manual entry of pH, TDS, fluoride and nitrate
-- Demo mode clearly labelled as simulated data
-- FastAPI analysis endpoint
-- Transparent parameter-by-parameter reference comparison
-- Evidence checklist (source, sample date, location, source type, lab and user confirmation)
-- SHA-256 fingerprint for the saved report record
-- PDF text extraction endpoint for text-based PDFs
-- Rules-based no-kit home observation guide (not a water test)
-- Optional Gemini explanation in eight languages
-- Eight-language interface: English (US), Hindi, Gujarati, Spanish, French, Arabic, Simplified Chinese and Bahasa Melayu
-- Report-specific downloadable SVG visual card showing the entered parameter values and comparison statuses
-- MongoDB persistence when configured, local memory fallback otherwise
+- Responsive NeerLens dashboard with report result dialogs and water-use detail views.
+- Manual entry for eight report parameters: pH, TDS, fluoride, nitrate, iron, arsenic, lead and total hardness.
+- Clearly labelled simulated demo readings; demo values are never represented as a real laboratory sample.
+- FastAPI analysis endpoint with a parameter-by-parameter result register.
+- The current comparison rules are intentionally limited to pH, TDS, fluoride and nitrate. Iron, arsenic, lead and hardness can be displayed, but are marked **Not assessed — reference rule not configured** until validated criteria are added.
+- PDF text extraction across multiple pages, with parameter occurrences, source page, local text context, adjacent unit, and extraction method.
+- Repeated values and conflicting values are surfaced as warnings. Conflicting candidates are not silently selected; a user must resolve them before analysis.
+- Unit mismatches are flagged. No automatic unit conversion is performed.
+- Explicitly labelled document metadata can be extracted as source text; it is not independently verified.
+- Configurable upload size (\`MAX_UPLOAD_MB\`, default 8 MB) and page cap (\`MAX_PDF_PAGES\`, default 60).
+- Optional scanned-page OCR is **off by default**. To attempt OCR, install the Python \`pytesseract\` package and the Tesseract OCR engine, then set \`ENABLE_PDF_OCR=true\`. OCR output remains subject to user review.
+- Drinking-water suitability screen with separate potential-concern, conditional-review, insufficient-information and safety-unverified outcomes. It never confirms water is drinkable.
+- Water-use review for drinking, cooking, bathing, irrigation, livestock, industrial/process and cleaning. Uses without their own configured criteria remain **Not assessed**.
+- Evidence checklist, caveats, missing-test prompts and SHA-256 record fingerprint.
+- No-kit home observation is a warning-sign checklist, not a water test.
+- Optional Gemini explanation in eight languages. Gemini does not control or override the deterministic result.
+- Eight-language interface: English (US), Hindi, Gujarati, Spanish, French, Arabic, Simplified Chinese and Bahasa Melayu.
+- Downloadable SVG result visual, JSON report export and browser print / Save as PDF.
+- MongoDB persistence when configured, local in-memory fallback otherwise.
 
-Scanned-PDF OCR, QR passport pages and CGWB data ingestion remain planned; they are not represented as finished features in this starter.
+**Known limitations:** the extractor is a rule-based text candidate finder, not a general laboratory document understanding model. It does not reliably reconstruct arbitrary table layouts, identify multiple sample tables with full semantic context, validate accreditation, or confirm report authenticity. OCR requires separate local software. The four configured comparison parameters are not a complete IS 10500 implementation. This prototype must not be used to certify drinking-water or other-use safety.
 
 ## 6. GitHub
 
@@ -124,11 +130,11 @@ The free services are suitable for a prototype/demo, not a production water-safe
 - `POST /api/v1/analysis`
 - `GET /api/v1/reports?limit=5` (latest saved reports; limit 1–50)
 - `GET /api/v1/reports/{report_id}`
-- `POST /api/v1/reports/extract` (text-based PDF only in this starter)
+- `POST /api/v1/reports/extract` (multi-page text extraction; optional OCR when explicitly enabled)
 
 ## Data and scientific limitations
 
-The initial comparison configuration covers only four parameters and is a development scaffold, not a complete IS 10500 implementation. Check the official BIS publication and amendments, add unit validation and rule tests, and document the standard version/date before presenting results. The evidence checklist is descriptive; it is not a probability of safety or a certified confidence score.
+The comparison configuration covers four parameters and is a development scaffold, not a complete IS 10500 implementation. The other four report parameters are display-only until verified reference rules and units are configured. Check the official BIS publication and amendments and record the standard version/date before public use. The evidence checklist is descriptive; it is not a probability of safety or a certified confidence score. No water-use category can be marked suitable until its own applicable criteria are implemented and met.
 
 ## 9. VS Code extensions
 
