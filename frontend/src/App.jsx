@@ -773,7 +773,11 @@ export default function App() {
     setError('')
     const numericReadings = Object.fromEntries(Object.entries(readings).filter(([, value]) => value !== '').map(([key, value]) => [key, Number(value)]))
     if (Object.keys(numericReadings).length === 0) {
-      setError(t('Enter at least one reading before running analysis.'))
+      setError(t('No values are selected yet. Use the first-listed-values button in the PDF review section or choose a value in a row.'))
+      return
+    }
+    if (extractionData && !confirmed) {
+      setError(t('Please review the selected PDF readings and tick the confirmation checkbox before analysis.'))
       return
     }
     if (Object.values(numericReadings).some((value) => !Number.isFinite(value) || value < 0)) {
@@ -842,6 +846,32 @@ export default function App() {
                     </div>
                     <span className="history-count">{(extractionData.parameter_records || []).length} {t("DETECTED")}</span>
                   </div>
+                  <div className="upload-extraction-actions">
+                    <div>
+                      <strong>{Object.keys(readings).filter((key) => readings[key] !== '' && (extractionData.parameter_records || []).some((record) => record.parameter === key)).length} / {(extractionData.parameter_records || []).length} {t("values selected")}</strong>
+                      <span>{t("The PDF repeats results in its appendix. You can load the first listed value for each parameter, then review it against the original PDF.")}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="outline-button"
+                      onClick={() => {
+                        const nextReadings = { ...emptyReadings }
+                        for (const record of extractionData.parameter_records || []) {
+                          const first = record.occurrences?.[0]
+                          if (first && record.unit_compatible === true) {
+                            nextReadings[record.parameter] = String(first.value)
+                          }
+                        }
+                        setReadings(nextReadings)
+                        setOrigin('user')
+                        setConfirmed(false)
+                        setResult(null)
+                        setError('')
+                      }}
+                    >
+                      {t("Use first listed values")}
+                    </button>
+                  </div>
                   {(extractionData.warnings || []).length > 0 && (
                     <div className="upload-extraction-warnings">
                       <strong><Info size={14} /> {t("Manual review required")}</strong>
@@ -859,7 +889,7 @@ export default function App() {
                               <td>
                                 {record.conflicting_values ? (
                                   <select
-                                    defaultValue=""
+                                    value={readings[record.parameter] ?? ''}
                                     aria-label={`${t("Choose verified value for")} ${record.parameter}`}
                                     onChange={(event) => {
                                       if (event.target.value !== '') updateReading(record.parameter, event.target.value)
